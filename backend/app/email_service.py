@@ -39,7 +39,7 @@ def send_transactional_email(
     sender_email = current_app.config.get(
         "BREVO_SENDER_EMAIL", "noreply@familyledger.app"
     )
-    sender_name = current_app.config.get("BREVO_SENDER_NAME", "Family Ledger")
+    sender_name = current_app.config.get("BREVO_SENDER_NAME", "Famora")
 
     if not api_key or api_key == PLACEHOLDER_KEY:
         if not current_app.debug:
@@ -108,7 +108,7 @@ def _wrap_html(title: str, body_html: str) -> str:
         '<div style="max-width:480px;margin:0 auto;background:#FFFFFF;'
         'border:1px solid #E3E8E3;border-radius:16px;padding:28px;">'
         '<div style="font-weight:700;font-size:16px;color:#1F4D33;'
-        'margin-bottom:16px;">Family Ledger</div>'
+        'margin-bottom:16px;">Famora</div>'
         f'<h2 style="margin:0 0 12px 0;font-size:20px;color:#1C2B22;">{html.escape(title)}</h2>'
         f"{body_html}"
         '<p style="margin:24px 0 0 0;font-size:12px;color:#5F6F66;">'
@@ -123,7 +123,7 @@ def send_signup_otp_email(*, to_email: str, name: str, otp: str) -> None:
     html_body = _wrap_html(
         "Verify your email address",
         f"<p>Hi {safe_name},</p>"
-        "<p>Use this 6-digit verification code to complete your Family Ledger account creation:</p>"
+        "<p>Use this 6-digit verification code to complete your Famora account creation:</p>"
         f'<div style="font-size:28px;font-weight:700;letter-spacing:6px;'
         f'background:#F4FAF5;border:1px solid #2F7D4F;border-radius:12px;'
         f'padding:14px 20px;text-align:center;color:#1F4D33;margin:16px 0;">{safe_otp}</div>'
@@ -131,13 +131,13 @@ def send_signup_otp_email(*, to_email: str, name: str, otp: str) -> None:
     )
     text_body = (
         f"Hi {name or 'there'},\n\n"
-        f"Your Family Ledger account verification code is: {otp}\n"
+        f"Your Famora account verification code is: {otp}\n"
         "This code expires in 10 minutes.\n"
     )
     send_transactional_email(
         to_email=to_email,
         to_name=name,
-        subject="Your Family Ledger verification code",
+        subject="Your Famora verification code",
         html_content=html_body,
         text_content=text_body,
         meta={"purpose": "signup_otp", "otp": otp},
@@ -148,9 +148,9 @@ def send_signin_code_email(*, to_email: str, name: str, code: str) -> None:
     safe_name = html.escape(name or "there")
     safe_code = html.escape(code)
     html_body = _wrap_html(
-        "Your Family Ledger sign-in code",
+        "Your Famora sign-in code",
         f"<p>Hi {safe_name},</p>"
-        "<p>Enter this 6-digit sign-in code to access your Family Ledger account:</p>"
+        "<p>Enter this 6-digit sign-in code to access your Famora account:</p>"
         f'<div style="font-size:28px;font-weight:700;letter-spacing:6px;'
         f'background:#F4FAF5;border:1px solid #2F7D4F;border-radius:12px;'
         f'padding:14px 20px;text-align:center;color:#1F4D33;margin:16px 0;">{safe_code}</div>'
@@ -158,13 +158,13 @@ def send_signin_code_email(*, to_email: str, name: str, code: str) -> None:
     )
     text_body = (
         f"Hi {name or 'there'},\n\n"
-        f"Your Family Ledger sign-in code is: {code}\n"
+        f"Your Famora sign-in code is: {code}\n"
         "This code expires in 10 minutes.\n"
     )
     send_transactional_email(
         to_email=to_email,
         to_name=name,
-        subject="Your Family Ledger sign-in code",
+        subject="Your Famora sign-in code",
         html_content=html_body,
         text_content=text_body,
         meta={"purpose": "signin_code", "code": code},
@@ -180,7 +180,7 @@ def send_password_reset_email(
     html_body = _wrap_html(
         "Reset your password",
         f"<p>Hi {safe_name},</p>"
-        "<p>Click the button below to choose a new password for your Family Ledger account:</p>"
+        "<p>Click the button below to choose a new password for your Famora account:</p>"
         f'<p style="margin:20px 0;"><a href="{safe_url}" '
         'style="display:inline-block;background:#1F4D33;color:#FFFFFF;'
         'text-decoration:none;font-weight:600;padding:12px 22px;border-radius:10px;">'
@@ -191,14 +191,14 @@ def send_password_reset_email(
     )
     text_body = (
         f"Hi {name or 'there'},\n\n"
-        f"Reset your Family Ledger password using this link:\n{reset_url}\n\n"
+        f"Reset your Famora password using this link:\n{reset_url}\n\n"
         f"Reset token: {raw_token}\n"
         "This link expires in 30 minutes.\n"
     )
     send_transactional_email(
         to_email=to_email,
         to_name=name,
-        subject="Reset your Family Ledger password",
+        subject="Reset your Famora password",
         html_content=html_body,
         text_content=text_body,
         meta={

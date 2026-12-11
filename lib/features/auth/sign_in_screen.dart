@@ -94,7 +94,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       Text('Sign in', style: t.headlineSmall),
                       const SizedBox(height: 4),
                       Text(
-                        'Enter your account details to view your family ledger.',
+                        'Enter your account details to view your Famora ledger.',
                         style: t.bodySmall,
                       ),
                       const SizedBox(height: 18),
@@ -174,7 +174,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         alignment: WrapAlignment.center,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text('New to Family Ledger?', style: t.bodySmall),
+                          Text('New to Famora?', style: t.bodySmall),
                           TextButton(
                             onPressed: auth.isBusy
                                 ? null

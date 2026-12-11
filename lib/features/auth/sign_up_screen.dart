@@ -107,7 +107,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           Text('Create account', style: t.headlineSmall),
           const SizedBox(height: 4),
           Text(
-            'Join your family ledger using the code from your Family Head or admin.',
+            'Join your family on Famora using the code from your Family Head or admin.',
             style: t.bodySmall,
           ),
           const SizedBox(height: 24),

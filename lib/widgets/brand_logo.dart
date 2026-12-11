@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app_colors.dart';
 
-/// Minimal rounded-square brand mark + "Family Ledger" wordmark.
+/// Minimal rounded-square brand mark + "Famora" wordmark.
 class BrandLogo extends StatelessWidget {
   const BrandLogo({super.key});
 
@@ -22,7 +22,7 @@ class BrandLogo extends StatelessWidget {
         const SizedBox(width: 10),
         const Flexible(
           child: Text(
-            'Family Ledger',
+            'Famora',
             overflow: TextOverflow.ellipsis,
             maxLines: 1,
             style: TextStyle(

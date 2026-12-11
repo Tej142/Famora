@@ -19,7 +19,7 @@ class FamilyLedgerApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(goRouterProvider);
     return MaterialApp.router(
-      title: 'Family Ledger',
+      title: 'Famora',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       routerConfig: router,

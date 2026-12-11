@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: family-ledger-api
+    name: famora-api
     runtime: python
     rootDir: backend
     plan: free
@@ -31,7 +31,7 @@ services:
       - key: BREVO_SENDER_EMAIL
         sync: false
       - key: BREVO_SENDER_NAME
-        value: Family Ledger
+        value: Famora
       - key: SUPER_ADMIN_EMAIL
         sync: false
       - key: SUPER_ADMIN_PASSWORD

@@ -53,7 +53,7 @@ class BaseConfig:
     BREVO_SENDER_EMAIL = os.getenv(
         "BREVO_SENDER_EMAIL", "noreply@familyledger.app"
     ).strip()
-    BREVO_SENDER_NAME = os.getenv("BREVO_SENDER_NAME", "Family Ledger").strip()
+    BREVO_SENDER_NAME = os.getenv("BREVO_SENDER_NAME", "Famora").strip()
     APP_PUBLIC_URL = os.getenv("APP_PUBLIC_URL", "http://localhost:8080").strip()
     EMAIL_OTP_EXPIRES = timedelta(
         minutes=int(os.getenv("EMAIL_OTP_EXPIRES_MINUTES", "10"))
