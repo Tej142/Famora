@@ -5,8 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../core/app_colors.dart';
 import '../core/constants.dart';
 import '../core/router.dart';
+import '../features/activity/activity_controller.dart';
 import '../features/auth/auth_controller.dart';
 import '../features/expenses/expense_form_dialog.dart';
+import '../features/expenses/expenses_controller.dart';
+import '../features/home/home_controller.dart';
+import '../features/members/members_controller.dart';
 import '../models/app_user.dart';
 import 'brand_logo.dart';
 
@@ -71,6 +75,32 @@ class AppShell extends ConsumerWidget {
     return idx < 0 ? 0 : idx;
   }
 
+  void _navigateOrRefresh(BuildContext context, WidgetRef ref, String route) {
+    if (route != currentLocation) {
+      context.go(route);
+      return;
+    }
+    switch (route) {
+      case AppRoutes.home:
+        ref.invalidate(dashboardProvider);
+        break;
+      case AppRoutes.expenses:
+        ref.read(expensesProvider.notifier).refresh();
+        ref.invalidate(familyMembersFilterProvider);
+        break;
+      case AppRoutes.activity:
+        ref.read(activityProvider.notifier).refresh();
+        ref.invalidate(familyMembersFilterProvider);
+        break;
+      case AppRoutes.members:
+        ref.invalidate(membersOverviewProvider);
+        break;
+      case AppRoutes.settings:
+        break;
+    }
+    ref.read(authProvider.notifier).syncUserSilently();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider).user;
@@ -82,7 +112,7 @@ class AppShell extends ConsumerWidget {
           return _WideShell(
             currentLocation: currentLocation,
             user: user,
-            onNavigate: (route) => context.go(route),
+            onNavigate: (route) => _navigateOrRefresh(context, ref, route),
             onSignOut: () => ref.read(authProvider.notifier).signOut(),
             child: child,
           );
@@ -91,8 +121,10 @@ class AppShell extends ConsumerWidget {
         return _NarrowShell(
           selectedIndex: _selectedIndex(),
           user: user,
-          onSelectIndex: (index) => context.go(_navItems[index].route),
-          onOpenSettings: () => context.go(AppRoutes.settings),
+          onSelectIndex: (index) =>
+              _navigateOrRefresh(context, ref, _navItems[index].route),
+          onOpenSettings: () =>
+              _navigateOrRefresh(context, ref, AppRoutes.settings),
           onSignOut: () => ref.read(authProvider.notifier).signOut(),
           onUploadExpensePressed: onUploadExpensePressed ??
               () => showExpenseFormDialog(context, ref),

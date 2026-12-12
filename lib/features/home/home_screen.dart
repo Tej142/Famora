@@ -12,15 +12,34 @@ import '../../models/activity_entry.dart';
 import '../../models/dashboard_data.dart';
 import '../../widgets/activity_dot.dart';
 import '../../widgets/skeleton_box.dart';
+import '../auth/auth_controller.dart';
 import '../expenses/expense_form_dialog.dart';
 import 'home_controller.dart';
 import 'month_card.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    final current = ref.read(dashboardProvider);
+    if (current.hasValue || current.hasError) {
+      Future.microtask(() {
+        if (!mounted) return;
+        ref.invalidate(dashboardProvider);
+        ref.read(authProvider.notifier).syncUserSilently();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final dashAsync = ref.watch(dashboardProvider);
     final t = Theme.of(context).textTheme;
 

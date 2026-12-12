@@ -763,4 +763,371 @@ void main() {
       'assets/logos/icon-192.png',
     );
   });
+
+  testWidgets('Switching tabs refreshes data instead of showing stale state',
+      (tester) async {
+    final storage = _InMemoryTokenStorage();
+    await storage.saveTokens(
+      const AuthTokens(accessToken: 'a', refreshToken: 'r'),
+    );
+
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final dashRepo = _MutableDashboardRepository();
+    final expensesRepo = _MutableExpensesRepository();
+    final activityRepo = _MutableActivityRepository();
+    final membersRepo = _MutableMembersRepository();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: const ValueKey('tab_refresh_test'),
+        overrides: [
+          tokenStorageProvider.overrideWithValue(storage),
+          authRepositoryProvider.overrideWithValue(
+            _FakeAuthRepository(
+              meUser: _makeUser(
+                accessLevel: 'family_head',
+                status: 'active',
+                canClear: true,
+              ),
+            ),
+          ),
+          dashboardRepositoryProvider.overrideWithValue(dashRepo),
+          expensesRepositoryProvider.overrideWithValue(expensesRepo),
+          activityRepositoryProvider.overrideWithValue(activityRepo),
+          membersRepositoryProvider.overrideWithValue(membersRepo),
+        ],
+        child: const FamilyLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('₹1,200'), findsWidgets);
+
+    // First visit to Expenses shows initial item
+    await tester.tap(find.text('Expenses').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Internet bill'), findsOneWidget);
+    expect(find.text('Electricity bill'), findsNothing);
+
+    // First visit to Activity & Members
+    await tester.tap(find.text('Activity').first);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Father cleared "School books"', findRichText: true),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Members').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Meera'), findsNothing);
+
+    // Simulate backend updates happening while on other tabs
+    dashRepo.totalAmount = 2700;
+    expensesRepo.items = [
+      Expense(
+        id: 2,
+        title: 'Electricity bill',
+        description: 'December power',
+        amount: 1500,
+        clearedAmount: 0,
+        uploadedById: 2,
+        uploadedBy: 'Mother',
+        date: DateTime(2026, 12, 10),
+      ),
+    ];
+    activityRepo.summary = 'Mother uploaded "Electricity bill"';
+    membersRepo.includeExtraMember = true;
+
+    // Switching back to Expenses, Activity, Members, and Home shows updated data
+    await tester.tap(find.text('Expenses').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Electricity bill'), findsOneWidget);
+
+    await tester.tap(find.text('Activity').first);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(
+        'Mother uploaded "Electricity bill"',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Members').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Meera'), findsOneWidget);
+
+    await tester.tap(find.text('Home').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('₹2,700'), findsOneWidget);
+    expect(find.text('44%'), findsOneWidget);
+  });
+
+  testWidgets('Admin console refreshes data when switching between tabs',
+      (tester) async {
+    final storage = _InMemoryTokenStorage();
+    await storage.saveTokens(
+      const AuthTokens(accessToken: 'a', refreshToken: 'r'),
+    );
+
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final adminRepo = _MutableAdminRepository();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: const ValueKey('admin_tab_refresh_test'),
+        overrides: [
+          tokenStorageProvider.overrideWithValue(storage),
+          authRepositoryProvider.overrideWithValue(
+            _FakeAuthRepository(
+              meUser: _makeUser(accessLevel: 'super_admin', status: 'active'),
+            ),
+          ),
+          adminRepositoryProvider.overrideWithValue(adminRepo),
+        ],
+        child: const FamilyLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sharma Family'), findsOneWidget);
+
+    // Update backend users and switch to Users tab
+    adminRepo.userName = 'Karthik Updated';
+    await tester.tap(find.text('Users'));
+    await tester.pumpAndSettle();
+    expect(find.text('Karthik Updated'), findsOneWidget);
+
+    // Update backend families and switch back to Families & Codes tab
+    adminRepo.familyName = 'Verma Family';
+    await tester.tap(find.text('Families & Codes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Verma Family'), findsOneWidget);
+  });
+}
+
+class _MutableDashboardRepository extends DashboardRepository {
+  int totalAmount = 1200;
+
+  _MutableDashboardRepository()
+      : super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
+
+  @override
+  Future<DashboardData> fetchDashboard() async {
+    return DashboardData(
+      months: [
+        DashboardMonth(
+          month: '2026-12',
+          label: 'December 2026',
+          isCurrent: true,
+          expenseCount: 1,
+          totalAmount: totalAmount,
+          clearedAmount: 1200,
+          remainingAmount: totalAmount - 1200,
+          pendingAmount: totalAmount - 1200,
+          percentCleared: totalAmount == 1200 ? 100 : 44,
+          waitingItems: const [],
+          lastClearedItems: const [],
+        ),
+      ],
+      recentActivity: const [],
+    );
+  }
+}
+
+class _MutableExpensesRepository extends ExpensesRepository {
+  List<Expense> items = [
+    Expense(
+      id: 1,
+      title: 'Internet bill',
+      description: 'Monthly broadband plan',
+      amount: 999,
+      clearedAmount: 0,
+      uploadedById: 2,
+      uploadedBy: 'Mother',
+      date: DateTime(2026, 12, 9),
+    ),
+  ];
+
+  _MutableExpensesRepository()
+      : super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
+
+  @override
+  Future<ExpensesPage> fetchExpenses({
+    String search = '',
+    String? month,
+    String? status,
+    int? memberId,
+    int page = 1,
+    int perPage = 9,
+  }) async {
+    return ExpensesPage(
+      items: items,
+      page: 1,
+      perPage: 9,
+      total: items.length,
+      pages: 1,
+      summary: ExpensesSummary(
+        count: items.length,
+        totalAmount: items.fold(0, (s, e) => s + e.amount),
+        clearedAmount: items.fold(0, (s, e) => s + e.clearedAmount),
+        remainingAmount: items.fold(0, (s, e) => s + e.remaining),
+      ),
+      availableMonths: const ['2026-12'],
+    );
+  }
+
+  @override
+  Future<List<FamilyMember>> fetchMembersForFilter() async => const [];
+}
+
+class _MutableActivityRepository extends ActivityRepository {
+  String summary = 'Father cleared "School books"';
+
+  _MutableActivityRepository()
+      : super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
+
+  @override
+  Future<ActivityPage> fetchActivity({
+    String search = '',
+    String? action,
+    int? memberId,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    return ActivityPage(
+      items: [
+        ActivityEntry(
+          id: 1,
+          familyId: 10,
+          action: 'expense_uploaded',
+          summary: summary,
+          details: const {'amount': 1200},
+          actor: const ActivityActor(id: 1, name: 'Ramesh', roleLabel: 'Father'),
+          createdAt: DateTime.now(),
+        ),
+      ],
+      page: 1,
+      total: 1,
+      pages: 1,
+    );
+  }
+}
+
+class _MutableMembersRepository extends MembersRepository {
+  bool includeExtraMember = false;
+
+  _MutableMembersRepository()
+      : super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
+
+  @override
+  Future<MembersOverview> fetchMembersOverview({
+    required bool isFamilyHead,
+  }) async {
+    return MembersOverview(
+      members: [
+        FamilyMember(
+          id: 1,
+          name: 'Ramesh',
+          email: 'ramesh@sharma.dev',
+          roleLabel: 'Father',
+          accessLevel: 'family_head',
+          canClear: true,
+          status: 'active',
+          createdAt: DateTime.utc(2026, 9, 12),
+          joinedAt: DateTime.utc(2026, 9, 12),
+        ),
+        if (includeExtraMember)
+          FamilyMember(
+            id: 2,
+            name: 'Meera',
+            email: 'meera@sharma.dev',
+            roleLabel: 'Mother',
+            accessLevel: 'member',
+            canClear: false,
+            status: 'active',
+            createdAt: DateTime.utc(2026, 9, 13),
+            joinedAt: DateTime.utc(2026, 9, 13),
+          ),
+      ],
+      joinRequests: const [],
+      family: const FamilyInfoSummary(
+        id: 10,
+        name: 'Sharma Family',
+        isActive: true,
+        code: 'K7Q2-9XMD-4PWT',
+      ),
+      pendingCount: 0,
+    );
+  }
+}
+
+class _MutableAdminRepository extends AdminRepository {
+  String familyName = 'Sharma Family';
+  String userName = 'Karthik';
+
+  _MutableAdminRepository()
+      : super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
+
+  @override
+  Future<PaginatedAdminFamilies> fetchFamilies({
+    String search = '',
+    bool? isActive,
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    return PaginatedAdminFamilies(
+      items: [
+        AdminFamily(
+          id: 1,
+          name: familyName,
+          code: 'K7Q2-9XMD-4PWT',
+          isActive: true,
+          activeMemberCount: 4,
+          pendingRequestCount: 0,
+          createdAt: DateTime.utc(2026, 9, 12),
+        ),
+      ],
+      page: 1,
+      total: 1,
+      pages: 1,
+    );
+  }
+
+  @override
+  Future<PaginatedAdminUsers> fetchUsers({
+    String search = '',
+    String? status,
+    bool? canClear,
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    return PaginatedAdminUsers(
+      items: [
+        AppUser(
+          id: 2,
+          familyId: 1,
+          familyName: familyName,
+          name: userName,
+          email: 'karthik@sharma.dev',
+          roleLabel: 'Brother',
+          accessLevel: 'member',
+          canClear: false,
+          status: 'active',
+          createdAt: DateTime.utc(2026, 9, 12),
+          joinedAt: DateTime.utc(2026, 9, 12),
+        ),
+      ],
+      page: 1,
+      total: 1,
+      pages: 1,
+    );
+  }
 }

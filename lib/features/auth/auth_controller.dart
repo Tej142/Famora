@@ -280,6 +280,35 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
+  /// Silently refreshes the signed-in user's profile/permissions without
+  /// triggering loading indicators or route transitions unless user data changed.
+  Future<void> syncUserSilently() async {
+    final current = state.user;
+    if (current == null) return;
+    try {
+      final fresh = await _repo.fetchMe();
+      final changed = fresh.id != current.id ||
+          fresh.familyId != current.familyId ||
+          fresh.familyName != current.familyName ||
+          fresh.name != current.name ||
+          fresh.email != current.email ||
+          fresh.roleLabel != current.roleLabel ||
+          fresh.accessLevel != current.accessLevel ||
+          fresh.canClear != current.canClear ||
+          fresh.status != current.status;
+      if (changed) {
+        state = AuthState.fromUser(fresh);
+      }
+    } on ApiException catch (e) {
+      if (e.statusCode == 401 || e.statusCode == 403) {
+        await _storage.clearTokens();
+        state = AuthState.unauthenticated(errorMessage: e.message);
+      }
+    } catch (_) {
+      // Ignore transient offline/test errors during background tab sync.
+    }
+  }
+
   Future<void> signOut() async {
     final tokens = await _storage.readTokens();
     await _repo.logout(tokens?.refreshToken);

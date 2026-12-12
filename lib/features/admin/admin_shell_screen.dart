@@ -26,9 +26,29 @@ class AdminShellScreen extends ConsumerStatefulWidget {
 
 class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
   int _tabIndex = 0;
-  final _familySearchController = TextEditingController();
-  final _userSearchController = TextEditingController();
+  late final TextEditingController _familySearchController;
+  late final TextEditingController _userSearchController;
   final Set<int> _busyIds = {};
+
+  @override
+  void initState() {
+    super.initState();
+    final families = ref.read(adminFamiliesProvider);
+    final users = ref.read(adminUsersProvider);
+    _familySearchController = TextEditingController(text: families.search);
+    _userSearchController = TextEditingController(text: users.search);
+    if ((_tabIndex == 0 && families.hasFetchedOnce) ||
+        (_tabIndex == 1 && users.hasFetchedOnce)) {
+      Future.microtask(() {
+        if (!mounted) return;
+        if (_tabIndex == 0) {
+          ref.read(adminFamiliesProvider.notifier).refresh();
+        } else {
+          ref.read(adminUsersProvider.notifier).refresh();
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -393,13 +413,31 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                                 _TabPill(
                                   label: 'Families & Codes',
                                   selected: _tabIndex == 0,
-                                  onTap: () => setState(() => _tabIndex = 0),
+                                  onTap: () {
+                                    setState(() => _tabIndex = 0);
+                                    if (ref
+                                        .read(adminFamiliesProvider)
+                                        .hasFetchedOnce) {
+                                      ref
+                                          .read(adminFamiliesProvider.notifier)
+                                          .refresh();
+                                    }
+                                  },
                                 ),
                                 const SizedBox(width: 8),
                                 _TabPill(
                                   label: 'Users',
                                   selected: _tabIndex == 1,
-                                  onTap: () => setState(() => _tabIndex = 1),
+                                  onTap: () {
+                                    setState(() => _tabIndex = 1);
+                                    if (ref
+                                        .read(adminUsersProvider)
+                                        .hasFetchedOnce) {
+                                      ref
+                                          .read(adminUsersProvider.notifier)
+                                          .refresh();
+                                    }
+                                  },
                                 ),
                               ],
                             ),

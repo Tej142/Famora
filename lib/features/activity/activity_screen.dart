@@ -10,6 +10,7 @@ import '../../models/family_member.dart';
 import '../../widgets/activity_dot.dart';
 import '../../widgets/skeleton_box.dart';
 import '../../widgets/status_chip.dart';
+import '../auth/auth_controller.dart';
 import '../expenses/expenses_controller.dart';
 import 'activity_controller.dart';
 
@@ -21,7 +22,25 @@ class ActivityScreen extends ConsumerStatefulWidget {
 }
 
 class _ActivityScreenState extends ConsumerState<ActivityScreen> {
-  final _searchController = TextEditingController();
+  late final TextEditingController _searchController;
+
+  @override
+  void initState() {
+    super.initState();
+    final current = ref.read(activityProvider);
+    final membersCurrent = ref.read(familyMembersFilterProvider);
+    final shouldRefreshMembers =
+        membersCurrent.hasValue || membersCurrent.hasError;
+    _searchController = TextEditingController(text: current.search);
+    if (current.hasFetchedOnce) {
+      Future.microtask(() {
+        if (!mounted) return;
+        ref.read(activityProvider.notifier).refresh();
+        if (shouldRefreshMembers) ref.invalidate(familyMembersFilterProvider);
+        ref.read(authProvider.notifier).syncUserSilently();
+      });
+    }
+  }
 
   @override
   void dispose() {

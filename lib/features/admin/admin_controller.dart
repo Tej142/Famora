@@ -21,6 +21,7 @@ class AdminFamiliesState {
   final bool hasMore;
   final bool isLoading;
   final bool isLoadingMore;
+  final bool hasFetchedOnce;
   final String? error;
 
   const AdminFamiliesState({
@@ -32,6 +33,7 @@ class AdminFamiliesState {
     this.hasMore = false,
     this.isLoading = true,
     this.isLoadingMore = false,
+    this.hasFetchedOnce = false,
     this.error,
   });
 
@@ -45,6 +47,7 @@ class AdminFamiliesState {
     bool? hasMore,
     bool? isLoading,
     bool? isLoadingMore,
+    bool? hasFetchedOnce,
     String? error,
     bool clearError = false,
   }) {
@@ -58,6 +61,7 @@ class AdminFamiliesState {
       hasMore: hasMore ?? this.hasMore,
       isLoading: isLoading ?? this.isLoading,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      hasFetchedOnce: hasFetchedOnce ?? this.hasFetchedOnce,
       error: clearError ? null : (error ?? this.error),
     );
   }
@@ -111,9 +115,14 @@ class AdminFamiliesController extends Notifier<AdminFamiliesState> {
         total: res.total,
         hasMore: res.hasMore,
         isLoading: false,
+        hasFetchedOnce: true,
       );
     } on ApiException catch (e) {
-      state = state.copyWith(isLoading: false, error: e.message);
+      state = state.copyWith(
+        isLoading: false,
+        hasFetchedOnce: true,
+        error: e.message,
+      );
     }
   }
 
@@ -160,6 +169,7 @@ class AdminUsersState {
   final bool hasMore;
   final bool isLoading;
   final bool isLoadingMore;
+  final bool hasFetchedOnce;
   final String? error;
 
   const AdminUsersState({
@@ -172,6 +182,7 @@ class AdminUsersState {
     this.hasMore = false,
     this.isLoading = true,
     this.isLoadingMore = false,
+    this.hasFetchedOnce = false,
     this.error,
   });
 
@@ -187,6 +198,7 @@ class AdminUsersState {
     bool? hasMore,
     bool? isLoading,
     bool? isLoadingMore,
+    bool? hasFetchedOnce,
     String? error,
     bool clearError = false,
   }) {
@@ -202,6 +214,7 @@ class AdminUsersState {
       hasMore: hasMore ?? this.hasMore,
       isLoading: isLoading ?? this.isLoading,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      hasFetchedOnce: hasFetchedOnce ?? this.hasFetchedOnce,
       error: clearError ? null : (error ?? this.error),
     );
   }
@@ -264,9 +277,14 @@ class AdminUsersController extends Notifier<AdminUsersState> {
         total: res.total,
         hasMore: res.hasMore,
         isLoading: false,
+        hasFetchedOnce: true,
       );
     } on ApiException catch (e) {
-      state = state.copyWith(isLoading: false, error: e.message);
+      state = state.copyWith(
+        isLoading: false,
+        hasFetchedOnce: true,
+        error: e.message,
+      );
     }
   }
 

@@ -31,10 +31,25 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   @override
   void initState() {
     super.initState();
-    _searchController = TextEditingController();
-    if (widget.initialMonth != null && widget.initialMonth!.isNotEmpty) {
+    final current = ref.read(expensesProvider);
+    _searchController = TextEditingController(text: current.filters.search);
+    final membersCurrent = ref.read(familyMembersFilterProvider);
+    final shouldRefreshMembers =
+        membersCurrent.hasValue || membersCurrent.hasError;
+    final initialMonth = widget.initialMonth;
+    if (initialMonth != null && initialMonth.isNotEmpty) {
       Future.microtask(() {
-        ref.read(expensesProvider.notifier).applyInitialMonth(widget.initialMonth);
+        if (!mounted) return;
+        ref.read(expensesProvider.notifier).applyInitialMonth(initialMonth);
+        if (shouldRefreshMembers) ref.invalidate(familyMembersFilterProvider);
+        ref.read(authProvider.notifier).syncUserSilently();
+      });
+    } else if (current.hasFetchedOnce) {
+      Future.microtask(() {
+        if (!mounted) return;
+        ref.read(expensesProvider.notifier).refresh();
+        if (shouldRefreshMembers) ref.invalidate(familyMembersFilterProvider);
+        ref.read(authProvider.notifier).syncUserSilently();
       });
     }
   }
@@ -42,11 +57,16 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   @override
   void didUpdateWidget(covariant ExpensesScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialMonth != oldWidget.initialMonth &&
-        widget.initialMonth != null &&
-        widget.initialMonth!.isNotEmpty) {
+    if (widget.initialMonth != oldWidget.initialMonth) {
       Future.microtask(() {
-        ref.read(expensesProvider.notifier).applyInitialMonth(widget.initialMonth);
+        if (!mounted) return;
+        if (widget.initialMonth != null && widget.initialMonth!.isNotEmpty) {
+          ref
+              .read(expensesProvider.notifier)
+              .applyInitialMonth(widget.initialMonth);
+        } else {
+          ref.read(expensesProvider.notifier).refresh();
+        }
       });
     }
   }

@@ -25,6 +25,19 @@ class MembersScreen extends ConsumerStatefulWidget {
 class _MembersScreenState extends ConsumerState<MembersScreen> {
   final Set<int> _busyIds = {};
 
+  @override
+  void initState() {
+    super.initState();
+    final current = ref.read(membersOverviewProvider);
+    if (current.hasValue || current.hasError) {
+      Future.microtask(() {
+        if (!mounted) return;
+        ref.invalidate(membersOverviewProvider);
+        ref.read(authProvider.notifier).syncUserSilently();
+      });
+    }
+  }
+
   Future<void> _copyCode(String code) async {
     await Clipboard.setData(ClipboardData(text: code));
     if (mounted) {

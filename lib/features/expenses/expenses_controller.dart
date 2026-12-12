@@ -28,6 +28,7 @@ class ExpensesState {
   final bool hasMore;
   final bool isLoading;
   final bool isLoadingMore;
+  final bool hasFetchedOnce;
   final String? error;
 
   const ExpensesState({
@@ -45,6 +46,7 @@ class ExpensesState {
     this.hasMore = false,
     this.isLoading = true,
     this.isLoadingMore = false,
+    this.hasFetchedOnce = false,
     this.error,
   });
 
@@ -58,6 +60,7 @@ class ExpensesState {
     bool? hasMore,
     bool? isLoading,
     bool? isLoadingMore,
+    bool? hasFetchedOnce,
     String? error,
     bool clearError = false,
   }) {
@@ -71,6 +74,7 @@ class ExpensesState {
       hasMore: hasMore ?? this.hasMore,
       isLoading: isLoading ?? this.isLoading,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      hasFetchedOnce: hasFetchedOnce ?? this.hasFetchedOnce,
       error: clearError ? null : (error ?? this.error),
     );
   }
@@ -97,7 +101,10 @@ class ExpensesController extends Notifier<ExpensesState> {
   ExpensesRepository get _repo => ref.read(expensesRepositoryProvider);
 
   Future<void> applyInitialMonth(String? month) async {
-    if (month == state.filters.month) return;
+    if (month == state.filters.month) {
+      await refresh();
+      return;
+    }
     state = state.copyWith(
       filters: state.filters.copyWith(
         month: month,
@@ -168,9 +175,14 @@ class ExpensesController extends Notifier<ExpensesState> {
         total: result.total,
         hasMore: result.hasMore,
         isLoading: false,
+        hasFetchedOnce: true,
       );
     } on ApiException catch (e) {
-      state = state.copyWith(isLoading: false, error: e.message);
+      state = state.copyWith(
+        isLoading: false,
+        hasFetchedOnce: true,
+        error: e.message,
+      );
     }
   }
 
