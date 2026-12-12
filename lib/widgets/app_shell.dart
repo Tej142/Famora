@@ -424,7 +424,7 @@ class _UserMenuButton extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    user?.roleLabel ?? 'Member',
+                    name.isNotEmpty ? name : (user?.roleLabel ?? 'Member'),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -432,7 +432,7 @@ class _UserMenuButton extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    user?.displayAccessLevel ?? '',
+                    user?.roleLabel ?? '',
                     style: const TextStyle(
                       fontSize: 12,
                       color: AppColors.muted,

@@ -403,7 +403,9 @@ void main() {
     expect(find.text('Expenses'), findsOneWidget);
     expect(find.text('Activity'), findsOneWidget);
     expect(find.text('Members'), findsOneWidget);
+    expect(find.text('Ramesh'), findsOneWidget);
     expect(find.text('Father'), findsOneWidget);
+    expect(find.text('Family Head'), findsNothing);
 
     // Narrow mobile layout (< 900)
     tester.view.physicalSize = const Size(420, 800);
