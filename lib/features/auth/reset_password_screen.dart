@@ -75,7 +75,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Center(child: BrandLogo()),
+                          const Center(child: BrandLogo(height: 44)),
                           const SizedBox(height: 24),
                           Text('Password updated', style: t.headlineSmall),
                           const SizedBox(height: 8),
@@ -93,7 +93,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Center(child: BrandLogo()),
+                            const Center(child: BrandLogo(height: 44)),
                             const SizedBox(height: 24),
                             Text('Choose a new password',
                                 style: t.headlineSmall),

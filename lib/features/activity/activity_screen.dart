@@ -100,6 +100,11 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
                 ),
                 const SizedBox(height: 20),
 
+                if (state.isLoading && state.items.isNotEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  ),
                 if (state.isLoading && state.items.isEmpty)
                   const _ActivitySkeleton()
                 else if (state.error != null && state.items.isEmpty)

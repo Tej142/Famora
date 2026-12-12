@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_colors.dart';
 import '../../core/constants.dart';
+import '../../core/motion.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/status_chip.dart';
 import 'auth_controller.dart';
@@ -11,7 +12,7 @@ class WaitingApprovalScreen extends ConsumerWidget {
   const WaitingApprovalScreen({super.key});
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AppTransitions.showAppDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete account?'),
@@ -54,7 +55,11 @@ class WaitingApprovalScreen extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Row(
               children: [
-                const BrandLogo(),
+                BrandLogo(
+                  height: 30,
+                  iconOnly: MediaQuery.sizeOf(context).width <
+                      AppConstants.wideBreakpoint,
+                ),
                 const Spacer(),
                 TextButton(
                   onPressed: auth.isBusy

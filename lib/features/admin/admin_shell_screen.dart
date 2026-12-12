@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_colors.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
+import '../../core/motion.dart';
 import '../../core/router.dart';
 import '../../models/admin_family.dart';
 import '../../models/api_exception.dart';
@@ -51,7 +52,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
     String? error;
     var saving = false;
 
-    final created = await showDialog<AdminFamily>(
+    final created = await AppTransitions.showAppDialog<AdminFamily>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(
@@ -127,7 +128,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
     controller.dispose();
 
     if (created != null && mounted) {
-      await showDialog<void>(
+      await AppTransitions.showAppDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text('${created.name} created'),
@@ -181,7 +182,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
   }
 
   Future<void> _deactivateFamily(AdminFamily fam) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AppTransitions.showAppDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Deactivate ${fam.name}?'),
@@ -234,7 +235,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
 
   Future<void> _toggleSuspend(AppUser target) async {
     final willSuspend = target.status != 'suspended';
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AppTransitions.showAppDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
@@ -300,7 +301,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Row(
                     children: [
-                      const BrandLogo(),
+                      BrandLogo(
+                        height: 30,
+                        iconOnly: MediaQuery.sizeOf(context).width <
+                            AppConstants.wideBreakpoint,
+                      ),
                       const SizedBox(width: 10),
                       StatusChip.edited(label: 'Super Admin'),
                       const Spacer(),
@@ -311,7 +316,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                           child: Text(currentUser.email, style: t.bodySmall),
                         ),
                       TextButton(
-                        onPressed: () => context.go(AppRoutes.settings),
+                        onPressed: () => context.go(AppRoutes.adminSettings),
                         child: const Text('Settings'),
                       ),
                       const SizedBox(width: 6),

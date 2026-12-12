@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_colors.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
+import '../../core/motion.dart';
 import '../../models/api_exception.dart';
 import '../../models/family_member.dart';
 import '../../widgets/skeleton_box.dart';
@@ -79,7 +80,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
   }
 
   Future<void> _handleRemove(FamilyMember member) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await AppTransitions.showAppDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Remove ${member.name}?'),
@@ -144,6 +145,8 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
               isWide ? 32 : 96,
             ),
             child: overviewAsync.when(
+              skipLoadingOnRefresh: true,
+              skipLoadingOnReload: true,
               loading: () => _MembersSkeleton(isWide: isWide),
               error: (err, _) => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

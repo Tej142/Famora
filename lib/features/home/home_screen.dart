@@ -66,6 +66,8 @@ class HomeScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 20),
                 dashAsync.when(
+                  skipLoadingOnRefresh: true,
+                  skipLoadingOnReload: true,
                   loading: () => _HomeSkeleton(width: constraints.maxWidth),
                   error: (err, _) => StateFeedbackCard(
                     icon: Icons.cloud_off_outlined,

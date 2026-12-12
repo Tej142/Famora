@@ -15,6 +15,7 @@ import '../features/expenses/expenses_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/members/members_screen.dart';
 import '../widgets/app_shell.dart';
+import 'motion.dart';
 
 class AppRoutes {
   AppRoutes._();
@@ -31,6 +32,7 @@ class AppRoutes {
   static const members = '/members';
   static const settings = '/settings';
   static const admin = '/admin';
+  static const adminSettings = '/admin/settings';
 }
 
 final goRouterProvider = Provider<GoRouter>((ref) {
@@ -58,8 +60,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           if (loc == AppRoutes.resetPassword) return null;
           return loc == AppRoutes.waiting ? null : AppRoutes.waiting;
         case AuthStatus.superAdmin:
+          if (loc == AppRoutes.settings) return AppRoutes.adminSettings;
           if (loc == AppRoutes.admin ||
-              loc == AppRoutes.settings ||
+              loc == AppRoutes.adminSettings ||
               loc == AppRoutes.resetPassword) {
             return null;
           }
@@ -72,6 +75,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             AppRoutes.forgotPassword,
             AppRoutes.waiting,
             AppRoutes.admin,
+            AppRoutes.adminSettings,
           };
           if (blockedForActive.contains(loc)) {
             return AppRoutes.home;
@@ -82,70 +86,121 @@ final goRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: AppRoutes.loading,
-        builder: (_, _) => const _StartupLoadingScreen(),
+        pageBuilder: (context, state) => AppTransitions.page(
+          state,
+          const _StartupLoadingScreen(),
+          context: context,
+        ),
       ),
       GoRoute(
         path: AppRoutes.signIn,
-        builder: (_, _) => const SignInScreen(),
+        pageBuilder: (context, state) => AppTransitions.page(
+          state,
+          const SignInScreen(),
+          context: context,
+        ),
       ),
       GoRoute(
         path: AppRoutes.signUp,
-        builder: (_, _) => const SignUpScreen(),
+        pageBuilder: (context, state) => AppTransitions.page(
+          state,
+          const SignUpScreen(),
+          context: context,
+        ),
       ),
       GoRoute(
         path: AppRoutes.forgotPassword,
-        builder: (_, _) => const ForgotPasswordScreen(),
+        pageBuilder: (context, state) => AppTransitions.page(
+          state,
+          const ForgotPasswordScreen(),
+          context: context,
+        ),
       ),
       GoRoute(
         path: AppRoutes.resetPassword,
-        builder: (_, state) => ResetPasswordScreen(
-          initialToken: state.uri.queryParameters['token'],
+        pageBuilder: (context, state) => AppTransitions.page(
+          state,
+          ResetPasswordScreen(
+            initialToken: state.uri.queryParameters['token'],
+          ),
+          context: context,
         ),
       ),
       GoRoute(
         path: AppRoutes.waiting,
-        builder: (_, _) => const WaitingApprovalScreen(),
+        pageBuilder: (context, state) => AppTransitions.page(
+          state,
+          const WaitingApprovalScreen(),
+          context: context,
+        ),
       ),
       GoRoute(
         path: AppRoutes.admin,
-        builder: (_, _) => const AdminShellScreen(),
+        pageBuilder: (context, state) => AppTransitions.page(
+          state,
+          const AdminShellScreen(),
+          context: context,
+        ),
       ),
       GoRoute(
-        path: AppRoutes.settings,
-        builder: (context, state) {
-          final auth = ref.watch(authProvider);
-          if (auth.status == AuthStatus.superAdmin) {
-            return const AccountSettingsScreen();
-          }
-          return AppShell(
-            currentLocation: state.matchedLocation,
-            child: const AccountSettingsScreen(),
-          );
-        },
+        path: AppRoutes.adminSettings,
+        pageBuilder: (context, state) => AppTransitions.page(
+          state,
+          const AccountSettingsScreen(),
+          context: context,
+        ),
       ),
       ShellRoute(
-        builder: (context, state, child) => AppShell(
-          currentLocation: state.matchedLocation,
-          child: child,
+        pageBuilder: (context, state, child) => AppTransitions.page(
+          state,
+          AppShell(
+            currentLocation: state.matchedLocation,
+            child: child,
+          ),
+          context: context,
         ),
         routes: [
           GoRoute(
             path: AppRoutes.home,
-            builder: (_, _) => const HomeScreen(),
+            pageBuilder: (context, state) => AppTransitions.page(
+              state,
+              const HomeScreen(),
+              context: context,
+            ),
           ),
           GoRoute(
             path: AppRoutes.expenses,
-            builder: (_, state) => ExpensesScreen(
-              initialMonth: state.uri.queryParameters['month'],
+            pageBuilder: (context, state) => AppTransitions.page(
+              state,
+              ExpensesScreen(
+                initialMonth: state.uri.queryParameters['month'],
+              ),
+              context: context,
             ),
           ),
           GoRoute(
             path: AppRoutes.activity,
-            builder: (_, _) => const ActivityScreen(),
+            pageBuilder: (context, state) => AppTransitions.page(
+              state,
+              const ActivityScreen(),
+              context: context,
+            ),
           ),
           GoRoute(
             path: AppRoutes.members,
-            builder: (_, _) => const MembersScreen(),
+            pageBuilder: (context, state) => AppTransitions.page(
+              state,
+              const MembersScreen(),
+              context: context,
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.settings,
+            pageBuilder: (context, state) => AppTransitions.page(
+              state,
+              const AccountSettingsScreen(),
+              context: context,
+            ),
           ),
         ],
       ),

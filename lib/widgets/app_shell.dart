@@ -147,7 +147,7 @@ class _WideShell extends StatelessWidget {
                             horizontal: 4,
                             vertical: 8,
                           ),
-                          child: BrandLogo(),
+                          child: BrandLogo(height: 30),
                         ),
                       ),
                       const Spacer(),
@@ -252,7 +252,7 @@ class _NarrowShell extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
-        title: const BrandLogo(),
+        title: const BrandLogo(height: 30, iconOnly: true),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1),

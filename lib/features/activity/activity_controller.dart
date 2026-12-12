@@ -173,7 +173,7 @@ class ActivityController extends Notifier<ActivityState> {
 
   Future<void> clearFilters() async {
     _searchDebounce?.cancel();
-    state = const ActivityState(isLoading: true);
+    state = ActivityState(isLoading: true, items: state.items);
     await refresh();
   }
 

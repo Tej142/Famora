@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_colors.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
+import '../../core/motion.dart';
 import '../../models/expense.dart';
 import '../../widgets/status_chip.dart';
 import '../auth/auth_controller.dart';
@@ -16,15 +17,31 @@ Future<void> showExpenseDetailDialog(
   WidgetRef ref,
   Expense expense,
 ) {
-  return showDialog<void>(
+  final isWide =
+      MediaQuery.sizeOf(context).width >= AppConstants.wideBreakpoint;
+  if (isWide) {
+    return AppTransitions.showAppDialog<void>(
+      context: context,
+      builder: (_) => ExpenseDetailDialog(initialExpense: expense),
+    );
+  }
+  return AppTransitions.showAppBottomSheet<void>(
     context: context,
-    builder: (_) => ExpenseDetailDialog(initialExpense: expense),
+    builder: (_) => ExpenseDetailDialog(
+      initialExpense: expense,
+      asBottomSheet: true,
+    ),
   );
 }
 
 class ExpenseDetailDialog extends ConsumerStatefulWidget {
   final Expense initialExpense;
-  const ExpenseDetailDialog({super.key, required this.initialExpense});
+  final bool asBottomSheet;
+  const ExpenseDetailDialog({
+    super.key,
+    required this.initialExpense,
+    this.asBottomSheet = false,
+  });
 
   @override
   ConsumerState<ExpenseDetailDialog> createState() =>
@@ -80,20 +97,12 @@ class _ExpenseDetailDialogState extends ConsumerState<ExpenseDetailDialog> {
         user.canClear &&
         exp.status != ExpenseStatus.cleared;
 
-    return Dialog(
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-        side: const BorderSide(color: AppColors.border),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+    final content = SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -253,7 +262,24 @@ class _ExpenseDetailDialogState extends ConsumerState<ExpenseDetailDialog> {
               ],
             ],
           ),
-        ),
+        );
+
+    if (widget.asBottomSheet) {
+      return SafeArea(
+        top: false,
+        child: content,
+      );
+    }
+
+    return Dialog(
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: content,
       ),
     );
   }

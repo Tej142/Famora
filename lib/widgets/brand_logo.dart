@@ -1,39 +1,47 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../core/app_colors.dart';
-
-/// Minimal rounded-square brand mark + "Famora" wordmark.
+/// Brand logo displaying either the full Famora wordmark or the standalone icon.
 class BrandLogo extends StatelessWidget {
-  const BrandLogo({super.key});
+  /// Target height in logical pixels; width scales from the asset aspect ratio.
+  final double height;
+
+  /// Shows only the square icon mark (used in narrow navigation bars).
+  final bool iconOnly;
+
+  /// Uses the light-colored logo variant intended for dark backgrounds.
+  final bool onDark;
+
+  const BrandLogo({
+    super.key,
+    this.height = 30,
+    this.iconOnly = false,
+    this.onDark = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            color: AppColors.greenDark,
-            borderRadius: BorderRadius.circular(8),
-          ),
+    if (iconOnly) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.asset(
+          'assets/logos/icon-192.png',
+          width: height,
+          height: height,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.medium,
+          semanticLabel: 'Famora',
         ),
-        const SizedBox(width: 10),
-        const Flexible(
-          child: Text(
-            'Famora',
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: AppColors.ink,
-              letterSpacing: -0.2,
-            ),
-          ),
-        ),
-      ],
+      );
+    }
+
+    return Image.asset(
+      onDark
+          ? 'assets/logos/famora-logo-white.png'
+          : 'assets/logos/famora-logo.png',
+      height: height,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      semanticLabel: 'Famora',
     );
   }
 }

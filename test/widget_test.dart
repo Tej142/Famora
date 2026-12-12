@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:family_ledger/core/motion.dart';
 import 'package:family_ledger/data/api/api_client.dart';
 import 'package:family_ledger/data/api/token_storage.dart';
 import 'package:family_ledger/data/repositories/activity_repository.dart';
@@ -14,6 +15,7 @@ import 'package:family_ledger/features/activity/activity_controller.dart';
 import 'package:family_ledger/features/admin/admin_controller.dart';
 import 'package:family_ledger/features/auth/auth_controller.dart';
 import 'package:family_ledger/features/expenses/expenses_controller.dart';
+import 'package:family_ledger/features/expenses/expenses_screen.dart';
 import 'package:family_ledger/features/home/home_controller.dart';
 import 'package:family_ledger/features/members/members_controller.dart';
 import 'package:family_ledger/main.dart';
@@ -23,6 +25,8 @@ import 'package:family_ledger/models/app_user.dart';
 import 'package:family_ledger/models/dashboard_data.dart';
 import 'package:family_ledger/models/expense.dart';
 import 'package:family_ledger/models/family_member.dart';
+import 'package:family_ledger/widgets/app_shell.dart';
+import 'package:family_ledger/widgets/brand_logo.dart';
 import 'package:family_ledger/widgets/expense_card.dart';
 import 'package:family_ledger/widgets/status_chip.dart';
 
@@ -287,20 +291,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sign in'), findsWidgets);
-    final createLink = find.text('Create an account');
-    expect(createLink, findsOneWidget);
+    final signUpTab = find.text('Sign up');
+    expect(signUpTab, findsOneWidget);
 
-    await tester.ensureVisible(createLink);
-    await tester.tap(createLink);
+    await tester.ensureVisible(signUpTab);
+    await tester.tap(signUpTab);
     await tester.pumpAndSettle();
 
-    expect(find.text('Create account'), findsWidgets);
+    expect(find.text('Create account'), findsOneWidget);
     expect(find.text('Family code'), findsOneWidget);
     expect(find.text('Your role in the family'), findsOneWidget);
     expect(find.text('Send verification code'), findsOneWidget);
   });
 
-  testWidgets('Sign in supports Sign-in code tab and Forgot password link',
+  testWidgets('Sign in supports email code mode and Forgot password link',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -317,14 +321,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign-in code'), findsOneWidget);
+    expect(find.text('Sign in with email code'), findsOneWidget);
     expect(find.text('Forgot password?'), findsOneWidget);
 
-    await tester.tap(find.text('Sign-in code'));
+    await tester.ensureVisible(find.text('Sign in with email code'));
+    await tester.tap(find.text('Sign in with email code'));
     await tester.pumpAndSettle();
     expect(find.text('Send sign-in code'), findsOneWidget);
 
-    await tester.tap(find.text('Password'));
+    await tester.ensureVisible(find.text('Use password instead'));
+    await tester.tap(find.text('Use password instead'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Forgot password?'));
     await tester.pumpAndSettle();
@@ -608,5 +614,153 @@ void main() {
     expect(find.text('Cleared'), findsOneWidget);
     expect(find.text('Partial'), findsOneWidget);
     expect(find.text('₹1,400 left'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Navigating between routes shows FadeTransition while AppShell persists',
+      (tester) async {
+    final storage = _InMemoryTokenStorage();
+    await storage.saveTokens(
+      const AuthTokens(accessToken: 'a', refreshToken: 'r'),
+    );
+
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final sampleItem = Expense(
+      id: 1,
+      title: 'Internet bill',
+      description: 'Monthly broadband plan',
+      amount: 999,
+      clearedAmount: 0,
+      uploadedById: 1,
+      uploadedBy: 'Father',
+      date: DateTime(2026, 12, 9),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          tokenStorageProvider.overrideWithValue(storage),
+          authRepositoryProvider.overrideWithValue(
+            _FakeAuthRepository(
+              meUser: _makeUser(accessLevel: 'family_head', status: 'active'),
+            ),
+          ),
+          dashboardRepositoryProvider.overrideWithValue(
+            _FakeDashboardRepository(),
+          ),
+          expensesRepositoryProvider.overrideWithValue(
+            _FakeExpensesRepository(items: [sampleItem]),
+          ),
+        ],
+        child: const FamilyLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Expenses').first);
+    await tester.pump();
+    await tester.pump(
+      Duration(milliseconds: AppMotion.pageDuration.inMilliseconds ~/ 2),
+    );
+
+    // Shell remains mounted while route content inside it fades through.
+    expect(find.byType(AppShell), findsOneWidget);
+    final innerFades = tester.widgetList<FadeTransition>(
+      find.descendant(
+        of: find.byType(AppShell),
+        matching: find.byType(FadeTransition),
+      ),
+    );
+    expect(innerFades, isNotEmpty);
+    expect(
+      innerFades.any((f) => f.opacity.value > 0 && f.opacity.value < 1),
+      isTrue,
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.byType(ExpensesScreen), findsOneWidget);
+    expect(find.text('Internet bill'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Reduced motion navigates between routes immediately without fade',
+      (tester) async {
+    final storage = _InMemoryTokenStorage();
+    await storage.saveTokens(
+      const AuthTokens(accessToken: 'a', refreshToken: 'r'),
+    );
+
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          tokenStorageProvider.overrideWithValue(storage),
+          authRepositoryProvider.overrideWithValue(
+            _FakeAuthRepository(
+              meUser: _makeUser(accessLevel: 'family_head', status: 'active'),
+            ),
+          ),
+          dashboardRepositoryProvider.overrideWithValue(
+            _FakeDashboardRepository(),
+          ),
+          expensesRepositoryProvider.overrideWithValue(
+            _FakeExpensesRepository(),
+          ),
+        ],
+        child: const FamilyLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Expenses').first);
+    await tester.pump();
+
+    expect(find.byType(ExpensesScreen), findsOneWidget);
+    expect(find.text('Search by title or description'), findsOneWidget);
+    expect(find.text('Monthly overview for your family'), findsNothing);
+
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('BrandLogo renders light, dark, and icon-only variants',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              BrandLogo(height: 44),
+              BrandLogo(height: 44, onDark: true),
+              BrandLogo(height: 30, iconOnly: true),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.bySemanticsLabel('Famora'), findsNWidgets(3));
+    final images = tester.widgetList<Image>(find.byType(Image)).toList();
+    expect(
+      (images[0].image as AssetImage).assetName,
+      'assets/logos/famora-logo.png',
+    );
+    expect(
+      (images[1].image as AssetImage).assetName,
+      'assets/logos/famora-logo-white.png',
+    );
+    expect(
+      (images[2].image as AssetImage).assetName,
+      'assets/logos/icon-192.png',
+    );
   });
 }

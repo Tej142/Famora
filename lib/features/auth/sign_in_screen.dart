@@ -8,6 +8,7 @@ import '../../core/constants.dart';
 import '../../core/router.dart';
 import '../../widgets/brand_logo.dart';
 import 'auth_controller.dart';
+import 'auth_mode_tabs.dart';
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
@@ -89,47 +90,27 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Center(child: BrandLogo()),
+                      const Center(child: BrandLogo(height: 44)),
+                      const SizedBox(height: 20),
+                      AuthModeTabs(
+                        isSignUp: false,
+                        onSelectSignIn: () {},
+                        onSelectSignUp: () {
+                          ref.read(authProvider.notifier).clearError();
+                          context.go(AppRoutes.signUp);
+                        },
+                      ),
                       const SizedBox(height: 24),
-                      Text('Sign in', style: t.headlineSmall),
+                      Text(
+                        _useSignInCode ? 'Sign in with code' : 'Sign in',
+                        style: t.headlineSmall,
+                      ),
                       const SizedBox(height: 4),
                       Text(
-                        'Enter your account details to view your Famora ledger.',
+                        _useSignInCode
+                            ? 'We will email a 6-digit sign-in code to your address.'
+                            : 'Enter your account details to view your Famora ledger.',
                         style: t.bodySmall,
-                      ),
-                      const SizedBox(height: 18),
-
-                      // Password vs Email Sign-in Code switcher
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _ModeTab(
-                              label: 'Password',
-                              selected: !_useSignInCode,
-                              onTap: () {
-                                ref.read(authProvider.notifier).clearError();
-                                setState(() {
-                                  _useSignInCode = false;
-                                  _infoMessage = null;
-                                });
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _ModeTab(
-                              label: 'Sign-in code',
-                              selected: _useSignInCode,
-                              onTap: () {
-                                ref.read(authProvider.notifier).clearError();
-                                setState(() {
-                                  _useSignInCode = true;
-                                  _infoMessage = null;
-                                });
-                              },
-                            ),
-                          ),
-                        ],
                       ),
                       const SizedBox(height: 20),
 
@@ -169,24 +150,24 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       else
                         _buildCodeForm(auth, t),
 
-                      const SizedBox(height: 16),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text('New to Famora?', style: t.bodySmall),
-                          TextButton(
-                            onPressed: auth.isBusy
-                                ? null
-                                : () {
-                                    ref
-                                        .read(authProvider.notifier)
-                                        .clearError();
-                                    context.go(AppRoutes.signUp);
-                                  },
-                            child: const Text('Create an account'),
+                      const SizedBox(height: 12),
+                      Center(
+                        child: TextButton(
+                          onPressed: auth.isBusy
+                              ? null
+                              : () {
+                                  ref.read(authProvider.notifier).clearError();
+                                  setState(() {
+                                    _useSignInCode = !_useSignInCode;
+                                    _infoMessage = null;
+                                  });
+                                },
+                          child: Text(
+                            _useSignInCode
+                                ? 'Use password instead'
+                                : 'Sign in with email code',
                           ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
@@ -382,45 +363,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _ModeTab extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _ModeTab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppConstants.controlRadius),
-      onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: AppConstants.minTapTarget),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? AppColors.chipClearedBg : AppColors.background,
-          borderRadius: BorderRadius.circular(AppConstants.controlRadius),
-          border: Border.all(
-            color: selected ? AppColors.green : AppColors.border,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: selected ? AppColors.greenDark : AppColors.muted,
-          ),
-        ),
       ),
     );
   }

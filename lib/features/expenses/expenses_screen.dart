@@ -132,6 +132,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 const SizedBox(height: 16),
 
                 // Body states
+                if (state.isLoading && state.items.isNotEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  ),
                 if (state.isLoading && state.items.isEmpty)
                   _ExpensesSkeleton(isWide: isWide)
                 else if (state.error != null && state.items.isEmpty)

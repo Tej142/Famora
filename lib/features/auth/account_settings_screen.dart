@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_colors.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
+import '../../core/motion.dart';
 import '../../core/router.dart';
 import '../../models/app_user.dart';
 import '../../widgets/brand_logo.dart';
@@ -125,7 +126,7 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
     var deleting = false;
     String? error;
 
-    await showDialog<void>(
+    await AppTransitions.showAppDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => AlertDialog(

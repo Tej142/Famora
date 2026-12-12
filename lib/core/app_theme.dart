@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 import 'constants.dart';
+import 'motion.dart';
 
 /// Application theme implementing the Family Ledger design system.
 class AppTheme {
@@ -79,7 +80,14 @@ class AppTheme {
       fontFamily: _fontFamily,
       colorScheme: scheme,
       textTheme: textTheme,
+      canvasColor: AppColors.background,
       scaffoldBackgroundColor: AppColors.background,
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          for (final platform in TargetPlatform.values)
+            platform: const FadeThroughPageTransitionsBuilder(),
+        },
+      ),
       dividerColor: AppColors.divider,
       dividerTheme: const DividerThemeData(
         color: AppColors.divider,

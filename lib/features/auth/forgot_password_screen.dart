@@ -62,7 +62,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Center(child: BrandLogo()),
+                      const Center(child: BrandLogo(height: 44)),
                       const SizedBox(height: 24),
                       Text('Reset password', style: t.headlineSmall),
                       const SizedBox(height: 4),

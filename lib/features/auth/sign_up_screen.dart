@@ -8,6 +8,7 @@ import '../../core/constants.dart';
 import '../../core/router.dart';
 import '../../widgets/brand_logo.dart';
 import 'auth_controller.dart';
+import 'auth_mode_tabs.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
@@ -102,7 +103,16 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Center(child: BrandLogo()),
+          const Center(child: BrandLogo(height: 44)),
+          const SizedBox(height: 20),
+          AuthModeTabs(
+            isSignUp: true,
+            onSelectSignIn: () {
+              ref.read(authProvider.notifier).clearError();
+              context.go(AppRoutes.signIn);
+            },
+            onSelectSignUp: () {},
+          ),
           const SizedBox(height: 24),
           Text('Create account', style: t.headlineSmall),
           const SizedBox(height: 4),
@@ -262,7 +272,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Center(child: BrandLogo()),
+          const Center(child: BrandLogo(height: 44)),
           const SizedBox(height: 24),
           Text('Verify your email', style: t.headlineSmall),
           const SizedBox(height: 4),

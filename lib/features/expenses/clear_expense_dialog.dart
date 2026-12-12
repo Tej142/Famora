@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_colors.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
+import '../../core/motion.dart';
 import '../../models/api_exception.dart';
 import '../../models/expense.dart';
 import '../activity/activity_controller.dart';
@@ -16,15 +17,28 @@ Future<bool?> showClearExpenseDialog(
   WidgetRef ref,
   Expense expense,
 ) {
-  return showDialog<bool>(
+  final isWide =
+      MediaQuery.sizeOf(context).width >= AppConstants.wideBreakpoint;
+  if (isWide) {
+    return AppTransitions.showAppDialog<bool>(
+      context: context,
+      builder: (_) => ClearExpenseDialog(expense: expense),
+    );
+  }
+  return AppTransitions.showAppBottomSheet<bool>(
     context: context,
-    builder: (_) => ClearExpenseDialog(expense: expense),
+    builder: (_) => ClearExpenseDialog(expense: expense, asBottomSheet: true),
   );
 }
 
 class ClearExpenseDialog extends ConsumerStatefulWidget {
   final Expense expense;
-  const ClearExpenseDialog({super.key, required this.expense});
+  final bool asBottomSheet;
+  const ClearExpenseDialog({
+    super.key,
+    required this.expense,
+    this.asBottomSheet = false,
+  });
 
   @override
   ConsumerState<ClearExpenseDialog> createState() => _ClearExpenseDialogState();
@@ -96,18 +110,10 @@ class _ClearExpenseDialogState extends ConsumerState<ClearExpenseDialog> {
     final t = Theme.of(context).textTheme;
     final exp = widget.expense;
 
-    return Dialog(
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-        side: const BorderSide(color: AppColors.border),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
+    final content = SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Form(
+        key: _formKey,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -228,7 +234,29 @@ class _ClearExpenseDialogState extends ConsumerState<ClearExpenseDialog> {
               ],
             ),
           ),
+        );
+
+    if (widget.asBottomSheet) {
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: content,
         ),
+      );
+    }
+
+    return Dialog(
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: content,
       ),
     );
   }
