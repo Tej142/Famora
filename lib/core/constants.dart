@@ -1,13 +1,19 @@
+import 'package:flutter/foundation.dart';
+
 /// Application-wide constants and layout breakpoints.
 class AppConstants {
   AppConstants._();
 
   /// Base URL for the Flask REST API, injected via:
   /// `--dart-define=API_BASE_URL=https://...`
-  static const String apiBaseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'http://localhost:5000',
-  );
+  /// Defaults to same-origin (`''`) on Web so Cloudflare Worker proxies `/api/*`
+  /// with first-party cookies, and `http://localhost:5000` on native platforms.
+  static String get apiBaseUrl {
+    const defined = String.fromEnvironment('API_BASE_URL');
+    if (defined.isNotEmpty) return defined;
+    if (kIsWeb) return '';
+    return 'http://localhost:5000';
+  }
 
   static const String apiPrefix = '/api/v1';
 

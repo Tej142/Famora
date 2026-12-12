@@ -1,10 +1,12 @@
 import 'package:dio/dio.dart';
 
 import '../../core/constants.dart';
+import 'http_adapter_stub.dart' if (dart.library.js_interop) 'http_adapter_web.dart';
 import 'token_storage.dart';
 
-/// Shared Dio client that attaches bearer tokens and refreshes expired
-/// access tokens transparently using a single-flight lock.
+/// Shared Dio client that attaches bearer tokens (native) or uses browser
+/// `HttpOnly` cookies (web) and refreshes expired access tokens transparently
+/// using a single-flight lock.
 class ApiClient {
   final Dio dio;
   final Dio _refreshDio;
@@ -21,7 +23,7 @@ class ApiClient {
           BaseOptions(
             baseUrl: '${baseUrl ?? AppConstants.apiBaseUrl}${AppConstants.apiPrefix}',
             connectTimeout: const Duration(seconds: 15),
-            receiveTimeout: const Duration(seconds: 20),
+            receiveTimeout: const Duration(seconds: 60),
             headers: const {'Content-Type': 'application/json'},
           ),
         ),
@@ -29,10 +31,14 @@ class ApiClient {
           BaseOptions(
             baseUrl: '${baseUrl ?? AppConstants.apiBaseUrl}${AppConstants.apiPrefix}',
             connectTimeout: const Duration(seconds: 15),
-            receiveTimeout: const Duration(seconds: 20),
+            receiveTimeout: const Duration(seconds: 60),
             headers: const {'Content-Type': 'application/json'},
           ),
         ) {
+    if (tokenStorage.usesHttpOnlyCookies) {
+      configureWebCredentials(dio);
+      configureWebCredentials(_refreshDio);
+    }
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: _onRequest,
@@ -49,7 +55,8 @@ class ApiClient {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    if (!_isAuthPublicEndpoint(options.path)) {
+    if (!tokenStorage.usesHttpOnlyCookies &&
+        !_isAuthPublicEndpoint(options.path)) {
       final tokens = await tokenStorage.readTokens();
       if (tokens != null) {
         options.headers['Authorization'] = 'Bearer ${tokens.accessToken}';
@@ -72,7 +79,9 @@ class ApiClient {
       final newAccess = await _refreshAccessToken();
       if (newAccess != null) {
         options.extra['_retried'] = true;
-        options.headers['Authorization'] = 'Bearer $newAccess';
+        if (!tokenStorage.usesHttpOnlyCookies) {
+          options.headers['Authorization'] = 'Bearer $newAccess';
+        }
         try {
           final response = await dio.fetch<dynamic>(options);
           handler.resolve(response);
@@ -95,6 +104,19 @@ class ApiClient {
   }
 
   Future<String?> _performRefresh() async {
+    if (tokenStorage.usesHttpOnlyCookies) {
+      try {
+        await _refreshDio.post<Map<String, dynamic>>(
+          '/auth/refresh',
+          data: const <String, dynamic>{},
+        );
+        return 'cookie';
+      } on DioException {
+        onSessionExpired?.call();
+        return null;
+      }
+    }
+
     final current = await tokenStorage.readTokens();
     if (current == null) {
       onSessionExpired?.call();

@@ -1,7 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../data/api/api_client.dart';
 import '../../data/api/token_storage.dart';
@@ -72,6 +72,7 @@ class AuthState {
 }
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) {
+  if (kIsWeb) return const CookieTokenStorage();
   return SecureTokenStorage();
 });
 
@@ -110,18 +111,21 @@ class AuthController extends Notifier<AuthState> {
 
   Future<void> restoreSession() async {
     try {
-      final tokens = await _storage.readTokens();
-      if (tokens == null) {
-        state = const AuthState.unauthenticated();
-        return;
+      if (!_storage.usesHttpOnlyCookies) {
+        final tokens = await _storage.readTokens();
+        if (tokens == null) {
+          state = const AuthState.unauthenticated();
+          return;
+        }
       }
       final user = await _repo.fetchMe();
       state = AuthState.fromUser(user);
-    } on ApiException {
-      await _storage.clearTokens();
+    } on ApiException catch (e) {
+      if (e.statusCode == 401 || e.statusCode == 403) {
+        await _storage.clearTokens();
+      }
       state = const AuthState.unauthenticated();
     } catch (_) {
-      await _storage.clearTokens();
       state = const AuthState.unauthenticated();
     }
   }
@@ -358,7 +362,8 @@ class AuthController extends Notifier<AuthState> {
   }
 
   void handleSessionExpired() {
-    if (state.status != AuthStatus.unauthenticated) {
+    if (state.status != AuthStatus.unauthenticated &&
+        state.status != AuthStatus.initializing) {
       state = const AuthState.unauthenticated(
         errorMessage: 'Your session expired. Please sign in again.',
       );

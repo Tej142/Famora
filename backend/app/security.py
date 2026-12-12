@@ -2,10 +2,11 @@ import hashlib
 import secrets
 from datetime import datetime, timezone
 from functools import wraps
+from urllib.parse import urlparse
 
 import bcrypt
 import jwt
-from flask import current_app, g, request
+from flask import Response, current_app, g, request
 
 from .errors import ApiError
 from .extensions import db
@@ -89,20 +90,134 @@ def decode_access_token(token: str) -> dict:
     return payload
 
 
-def _extract_bearer_token() -> str:
+def _origin_from_url(raw_url: str | None) -> str | None:
+    if not raw_url:
+        return None
+    parsed = urlparse(raw_url.strip())
+    if not parsed.scheme or not parsed.netloc:
+        return None
+    return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
+
+
+def _allowed_cookie_origins() -> set[str]:
+    allowed: set[str] = set()
+    req_origin = _origin_from_url(request.host_url)
+    if req_origin:
+        allowed.add(req_origin)
+    public_origin = _origin_from_url(current_app.config.get("APP_PUBLIC_URL"))
+    if public_origin:
+        allowed.add(public_origin)
+    cors_origins = current_app.config.get("CORS_ORIGINS")
+    if isinstance(cors_origins, list):
+        for origin in cors_origins:
+            norm = _origin_from_url(origin)
+            if norm:
+                allowed.add(norm)
+    return allowed
+
+
+def verify_cookie_request_origin() -> None:
+    """Guard cookie-authenticated mutations against cross-site request forgery."""
+    req_origin = _origin_from_url(request.headers.get("Origin")) or _origin_from_url(
+        request.headers.get("Referer")
+    )
+    if req_origin is None:
+        if current_app.config.get("TESTING") or current_app.debug:
+            return
+        raise ApiError("forbidden", "Origin verification failed.", 403)
+
+    allowed = _allowed_cookie_origins()
+    if req_origin in allowed:
+        return
+
+    if current_app.debug and (
+        req_origin.startswith("http://localhost:")
+        or req_origin == "http://localhost"
+        or req_origin.startswith("http://127.0.0.1:")
+        or req_origin == "http://127.0.0.1"
+    ):
+        return
+
+    raise ApiError("forbidden", "Origin verification failed.", 403)
+
+
+def _cookie_security_flags() -> tuple[bool, str]:
+    samesite = current_app.config.get("AUTH_COOKIE_SAMESITE", "Lax")
+    secure = bool(
+        current_app.config.get("AUTH_COOKIE_SECURE", False)
+        or request.is_secure
+        or samesite.lower() == "none"
+    )
+    return secure, samesite
+
+
+def set_auth_cookies(
+    response: Response, *, access_token: str, refresh_token: str
+) -> None:
+    secure, samesite = _cookie_security_flags()
+    access_max_age = int(current_app.config["JWT_ACCESS_EXPIRES"].total_seconds())
+    refresh_max_age = int(current_app.config["JWT_REFRESH_EXPIRES"].total_seconds())
+
+    response.set_cookie(
+        current_app.config["AUTH_ACCESS_COOKIE_NAME"],
+        access_token,
+        max_age=access_max_age,
+        httponly=True,
+        secure=secure,
+        samesite=samesite,
+        path="/api/v1",
+    )
+    response.set_cookie(
+        current_app.config["AUTH_REFRESH_COOKIE_NAME"],
+        refresh_token,
+        max_age=refresh_max_age,
+        httponly=True,
+        secure=secure,
+        samesite=samesite,
+        path="/api/v1/auth",
+    )
+
+
+def clear_auth_cookies(response: Response) -> None:
+    secure, samesite = _cookie_security_flags()
+    response.delete_cookie(
+        current_app.config["AUTH_ACCESS_COOKIE_NAME"],
+        httponly=True,
+        secure=secure,
+        samesite=samesite,
+        path="/api/v1",
+    )
+    response.delete_cookie(
+        current_app.config["AUTH_REFRESH_COOKIE_NAME"],
+        httponly=True,
+        secure=secure,
+        samesite=samesite,
+        path="/api/v1/auth",
+    )
+
+
+def _extract_access_token() -> tuple[str, bool]:
     auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer "):
-        raise ApiError("unauthorized", "Authentication required.", 401)
-    token = auth_header[7:].strip()
-    if not token:
-        raise ApiError("unauthorized", "Authentication required.", 401)
-    return token
+    if auth_header.startswith("Bearer "):
+        token = auth_header[7:].strip()
+        if not token:
+            raise ApiError("unauthorized", "Authentication required.", 401)
+        return token, False
+
+    cookie_name = current_app.config["AUTH_ACCESS_COOKIE_NAME"]
+    cookie_token = request.cookies.get(cookie_name, "").strip()
+    if cookie_token:
+        return cookie_token, True
+
+    raise ApiError("unauthorized", "Authentication required.", 401)
 
 
 def authenticate_current_user(
     *, allow_pending: bool = False, allowed_access_levels: tuple[str, ...] | None = None
 ) -> User:
-    token = _extract_bearer_token()
+    token, via_cookie = _extract_access_token()
+    if via_cookie and request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        verify_cookie_request_origin()
     payload = decode_access_token(token)
 
     try:

@@ -34,6 +34,9 @@ class _InMemoryTokenStorage implements TokenStorage {
   AuthTokens? _tokens;
 
   @override
+  bool get usesHttpOnlyCookies => false;
+
+  @override
   Future<void> clearTokens() async => _tokens = null;
 
   @override
@@ -958,6 +961,36 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
     expect(find.text('Monthly overview for your family'), findsOneWidget);
+  });
+
+  testWidgets(
+      'CookieTokenStorage restores session via fetchMe without stored tokens',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: const ValueKey('cookie_restore_test'),
+        overrides: [
+          tokenStorageProvider.overrideWithValue(const CookieTokenStorage()),
+          authRepositoryProvider.overrideWithValue(
+            _FakeAuthRepository(
+              meUser: _makeUser(accessLevel: 'family_head', status: 'active'),
+            ),
+          ),
+          dashboardRepositoryProvider.overrideWithValue(
+            _FakeDashboardRepository(),
+          ),
+        ],
+        child: const FamilyLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Monthly overview for your family'), findsOneWidget);
+    expect(find.text('Ramesh'), findsOneWidget);
   });
 }
 

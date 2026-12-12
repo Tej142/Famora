@@ -2,7 +2,7 @@ import hmac
 import re
 import secrets
 
-from flask import Blueprint, current_app, g, request
+from flask import Blueprint, current_app, g, jsonify, make_response, request
 from sqlalchemy.exc import IntegrityError
 
 from ...email_service import (
@@ -14,6 +14,7 @@ from ...errors import ApiError
 from ...extensions import db, limiter
 from ...models import EmailChallenge, FAMILY_ROLES, Family, RefreshToken, User, utc_now
 from ...security import (
+    clear_auth_cookies,
     create_access_token,
     ensure_utc,
     hash_password,
@@ -21,6 +22,8 @@ from ...security import (
     issue_refresh_token,
     require_auth,
     revoke_all_user_refresh_tokens,
+    set_auth_cookies,
+    verify_cookie_request_origin,
     verify_password,
 )
 from ...serializers import serialize_user
@@ -30,6 +33,26 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_OTP_ATTEMPTS = 5
+
+
+def _build_auth_response(user: User, raw_refresh: str, status_code: int):
+    access_token = create_access_token(user)
+    response = make_response(
+        jsonify(
+            {
+                "user": serialize_user(user, include_family_name=True),
+                "access_token": access_token,
+                "refresh_token": raw_refresh,
+            }
+        ),
+        status_code,
+    )
+    set_auth_cookies(
+        response,
+        access_token=access_token,
+        refresh_token=raw_refresh,
+    )
+    return response
 
 
 def _get_family_user_by_email(email: str) -> User | None:
@@ -301,14 +324,7 @@ def verify_signup_otp():
             409,
         ) from exc
 
-    return (
-        {
-            "user": serialize_user(user, include_family_name=True),
-            "access_token": create_access_token(user),
-            "refresh_token": raw_refresh,
-        },
-        201,
-    )
+    return _build_auth_response(user, raw_refresh, 201)
 
 
 @auth_bp.post("/signup")
@@ -335,14 +351,7 @@ def signup():
             409,
         ) from exc
 
-    return (
-        {
-            "user": serialize_user(user, include_family_name=True),
-            "access_token": create_access_token(user),
-            "refresh_token": raw_refresh,
-        },
-        201,
-    )
+    return _build_auth_response(user, raw_refresh, 201)
 
 
 @auth_bp.post("/login")
@@ -373,14 +382,7 @@ def login():
     raw_refresh, _ = issue_refresh_token(user)
     db.session.commit()
 
-    return (
-        {
-            "user": serialize_user(user, include_family_name=True),
-            "access_token": create_access_token(user),
-            "refresh_token": raw_refresh,
-        },
-        200,
-    )
+    return _build_auth_response(user, raw_refresh, 200)
 
 
 @auth_bp.post("/signin-code/request")
@@ -451,14 +453,7 @@ def verify_signin_code():
     raw_refresh, _ = issue_refresh_token(user)
     db.session.commit()
 
-    return (
-        {
-            "user": serialize_user(user, include_family_name=True),
-            "access_token": create_access_token(user),
-            "refresh_token": raw_refresh,
-        },
-        200,
-    )
+    return _build_auth_response(user, raw_refresh, 200)
 
 
 @auth_bp.post("/password-reset/request")
@@ -565,8 +560,19 @@ def confirm_password_reset():
 
 @auth_bp.post("/refresh")
 def refresh():
-    data = get_json_body()
-    raw_token = str(data.get("refresh_token", "")).strip()
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        raise ApiError("invalid_json", "Request body must be a JSON object.", 400)
+
+    body_token = str(data.get("refresh_token", "")).strip()
+    cookie_token = request.cookies.get(
+        current_app.config["AUTH_REFRESH_COOKIE_NAME"], ""
+    ).strip()
+    via_cookie = not body_token and bool(cookie_token)
+    if via_cookie:
+        verify_cookie_request_origin()
+
+    raw_token = body_token or cookie_token
     if not raw_token:
         raise ApiError("validation_error", "refresh_token is required.", 400)
 
@@ -599,14 +605,7 @@ def refresh():
     token_row.replaced_by_id = new_row.id
     db.session.commit()
 
-    return (
-        {
-            "user": serialize_user(user, include_family_name=True),
-            "access_token": create_access_token(user),
-            "refresh_token": new_raw,
-        },
-        200,
-    )
+    return _build_auth_response(user, new_raw, 200)
 
 
 @auth_bp.post("/logout")
@@ -615,7 +614,17 @@ def logout():
     if not isinstance(data, dict):
         raise ApiError("invalid_json", "Request body must be a JSON object.", 400)
 
-    raw_token = str(data.get("refresh_token", "")).strip()
+    body_token = str(data.get("refresh_token", "")).strip()
+    cookie_token = request.cookies.get(
+        current_app.config["AUTH_REFRESH_COOKIE_NAME"], ""
+    ).strip()
+    if not body_token and (
+        cookie_token
+        or request.cookies.get(current_app.config["AUTH_ACCESS_COOKIE_NAME"])
+    ):
+        verify_cookie_request_origin()
+
+    raw_token = body_token or cookie_token
     if raw_token:
         token_row = RefreshToken.query.filter_by(
             token_hash=hash_token(raw_token)
@@ -624,7 +633,9 @@ def logout():
             token_row.revoked_at = utc_now()
             db.session.commit()
 
-    return {"ok": True}, 200
+    response = make_response(jsonify({"ok": True}), 200)
+    clear_auth_cookies(response)
+    return response
 
 
 @auth_bp.get("/me")
@@ -711,4 +722,6 @@ def delete_my_account():
     user.device_tokens.delete()
     db.session.commit()
 
-    return {"ok": True}, 200
+    response = make_response(jsonify({"ok": True}), 200)
+    clear_auth_cookies(response)
+    return response

@@ -407,3 +407,59 @@ def test_super_admin_with_family_routes_by_password(client, super_admin, super_a
         headers=auth_headers(fam_body["access_token"]),
     )
     assert collide.status_code == 400
+
+
+def test_cookie_auth_refresh_logout_and_origin_guard(client, super_admin_headers):
+    fam = client.post(
+        "/api/v1/admin/families",
+        json={"name": "Cookie Family"},
+        headers=super_admin_headers,
+    ).get_json()["family"]
+
+    # Sign up sets HttpOnly cookies on the test client cookie jar
+    signup_res = client.post(
+        "/api/v1/auth/signup",
+        json={
+            "name": "Meera",
+            "email": "meera@cookie.test",
+            "password": "Password123!",
+            "family_code": fam["code"],
+            "role": "Mother",
+        },
+    )
+    assert signup_res.status_code == 201
+    set_cookies = signup_res.headers.getlist("Set-Cookie")
+    assert any("famora_access_token=" in c and "HttpOnly" in c for c in set_cookies)
+    assert any("famora_refresh_token=" in c and "HttpOnly" in c for c in set_cookies)
+
+    # Cookie-authenticated GET works without Authorization header
+    me_res = client.get("/api/v1/auth/me")
+    assert me_res.status_code == 200
+    assert me_res.get_json()["user"]["email"] == "meera@cookie.test"
+
+    # Cross-origin mutation with cookie is blocked by Origin check
+    csrf_res = client.post(
+        "/api/v1/expenses",
+        json={"title": "Evil", "amount": 100},
+        headers={"Origin": "https://evil.example"},
+    )
+    assert csrf_res.status_code == 403
+
+    # Same-origin mutation with cookie succeeds
+    ok_exp = client.post(
+        "/api/v1/expenses",
+        json={"title": "Groceries", "amount": 500},
+        headers={"Origin": "http://localhost"},
+    )
+    assert ok_exp.status_code == 201
+
+    # Cookie-only refresh rotates tokens and sets new cookies
+    refresh_res = client.post("/api/v1/auth/refresh", json={})
+    assert refresh_res.status_code == 200
+    assert refresh_res.get_json()["user"]["email"] == "meera@cookie.test"
+
+    # Cookie-only logout revokes refresh token and clears cookies
+    logout_res = client.post("/api/v1/auth/logout", json={})
+    assert logout_res.status_code == 200
+    assert client.get("/api/v1/auth/me").status_code == 401
+    assert client.post("/api/v1/auth/refresh", json={}).status_code == 400

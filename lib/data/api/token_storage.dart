@@ -11,9 +11,27 @@ class AuthTokens {
 }
 
 abstract class TokenStorage {
+  bool get usesHttpOnlyCookies => false;
   Future<AuthTokens?> readTokens();
   Future<void> saveTokens(AuthTokens tokens);
   Future<void> clearTokens();
+}
+
+/// Web session storage backed by browser `HttpOnly` cookies (no tokens in JS).
+class CookieTokenStorage implements TokenStorage {
+  const CookieTokenStorage();
+
+  @override
+  bool get usesHttpOnlyCookies => true;
+
+  @override
+  Future<AuthTokens?> readTokens() async => null;
+
+  @override
+  Future<void> saveTokens(AuthTokens tokens) async {}
+
+  @override
+  Future<void> clearTokens() async {}
 }
 
 /// Persists JWT access and refresh tokens via `flutter_secure_storage`.
@@ -25,6 +43,9 @@ class SecureTokenStorage implements TokenStorage {
 
   SecureTokenStorage([FlutterSecureStorage? storage])
       : _storage = storage ?? const FlutterSecureStorage();
+
+  @override
+  bool get usesHttpOnlyCookies => false;
 
   @override
   Future<AuthTokens?> readTokens() async {

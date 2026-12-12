@@ -45,6 +45,14 @@ class BaseConfig:
     )
 
     CORS_ORIGINS = _parse_cors_origins(os.getenv("CORS_ORIGINS", "*"))
+    AUTH_ACCESS_COOKIE_NAME = os.getenv(
+        "AUTH_ACCESS_COOKIE_NAME", "famora_access_token"
+    ).strip()
+    AUTH_REFRESH_COOKIE_NAME = os.getenv(
+        "AUTH_REFRESH_COOKIE_NAME", "famora_refresh_token"
+    ).strip()
+    AUTH_COOKIE_SAMESITE = os.getenv("AUTH_COOKIE_SAMESITE", "Lax").strip()
+    AUTH_COOKIE_SECURE = os.getenv("AUTH_COOKIE_SECURE", "false").lower() == "true"
     RATELIMIT_ENABLED = True
     RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
     RATELIMIT_HEADERS_ENABLED = True
@@ -84,6 +92,7 @@ class TestingConfig(BaseConfig):
 class ProductionConfig(BaseConfig):
     DEBUG = False
     TRUST_PROXY = os.getenv("TRUST_PROXY", "true").lower() == "true"
+    AUTH_COOKIE_SECURE = os.getenv("AUTH_COOKIE_SECURE", "true").lower() == "true"
 
 
 CONFIG_MAP = {
