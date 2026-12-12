@@ -299,3 +299,111 @@ def test_update_profile_and_change_password(client, super_admin_headers):
         json={"email": "vikram@example.com", "password": "NewPassword123!"},
     )
     assert login_res.status_code == 200
+
+
+def test_super_admin_with_family_routes_by_password(client, super_admin, super_admin_headers):
+    fam = client.post(
+        "/api/v1/admin/families",
+        json={"name": "Admin Own Family"},
+        headers=super_admin_headers,
+    ).get_json()["family"]
+
+    # Super Admin cannot use the exact same password for their family account
+    same_pw = client.post(
+        "/api/v1/auth/signup",
+        json={
+            "name": "Admin Family",
+            "email": super_admin.email,
+            "password": "SuperSecret123!",
+            "family_code": fam["code"],
+            "role": "Father",
+        },
+    )
+    assert same_pw.status_code == 400
+
+    # Super Admin can sign up for a family with a distinct family password
+    fam_signup = client.post(
+        "/api/v1/auth/signup",
+        json={
+            "name": "Admin Family",
+            "email": super_admin.email,
+            "password": "FamilyPass123!",
+            "family_code": fam["code"],
+            "role": "Father",
+        },
+    )
+    assert fam_signup.status_code == 201
+    assert fam_signup.get_json()["user"]["access_level"] == "family_head"
+    assert fam_signup.get_json()["user"]["family_id"] == fam["id"]
+
+    # Duplicate family signup for the same email is still blocked
+    dup_fam = client.post(
+        "/api/v1/auth/signup",
+        json={
+            "name": "Duplicate",
+            "email": super_admin.email,
+            "password": "AnotherPass123!",
+            "family_code": fam["code"],
+            "role": "Brother",
+        },
+    )
+    assert dup_fam.status_code == 409
+
+    # Signing in with Super Admin password opens Super Admin persona
+    admin_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": super_admin.email, "password": "SuperSecret123!"},
+    )
+    assert admin_login.status_code == 200
+    admin_body = admin_login.get_json()
+    assert admin_body["user"]["access_level"] == "super_admin"
+    assert admin_body["user"]["family_id"] is None
+    assert (
+        client.get(
+            "/api/v1/admin/families",
+            headers=auth_headers(admin_body["access_token"]),
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(
+            "/api/v1/expenses",
+            headers=auth_headers(admin_body["access_token"]),
+        ).status_code
+        == 403
+    )
+
+    # Signing in with Family password opens Family persona
+    fam_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": super_admin.email, "password": "FamilyPass123!"},
+    )
+    assert fam_login.status_code == 200
+    fam_body = fam_login.get_json()
+    assert fam_body["user"]["access_level"] == "family_head"
+    assert fam_body["user"]["family_id"] == fam["id"]
+    assert (
+        client.get(
+            "/api/v1/expenses",
+            headers=auth_headers(fam_body["access_token"]),
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(
+            "/api/v1/admin/families",
+            headers=auth_headers(fam_body["access_token"]),
+        ).status_code
+        == 403
+    )
+
+    # Changing family password to match Super Admin password is rejected
+    collide = client.patch(
+        "/api/v1/auth/me",
+        json={
+            "current_password": "FamilyPass123!",
+            "new_password": "SuperSecret123!",
+        },
+        headers=auth_headers(fam_body["access_token"]),
+    )
+    assert collide.status_code == 400

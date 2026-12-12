@@ -32,6 +32,35 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_OTP_ATTEMPTS = 5
 
 
+def _get_family_user_by_email(email: str) -> User | None:
+    return User.query.filter(
+        User.email == email,
+        User.access_level != "super_admin",
+    ).first()
+
+
+def _get_primary_email_challenge_user(email: str) -> User | None:
+    family_user = _get_family_user_by_email(email)
+    if family_user is not None:
+        return family_user
+    return User.query.filter_by(email=email, access_level="super_admin").first()
+
+
+def _ensure_no_sibling_password_collision(
+    *, email: str, password: str, exclude_user_id: int | None = None
+) -> None:
+    query = User.query.filter(User.email == email)
+    if exclude_user_id is not None:
+        query = query.filter(User.id != exclude_user_id)
+    for other in query.all():
+        if verify_password(password, other.password_hash):
+            raise ApiError(
+                "validation_error",
+                "Choose a password different from your other account password for this email.",
+                400,
+            )
+
+
 def _validate_signup_input(data: dict) -> tuple[str, str, str, Family, str]:
     name = str(data.get("name", "")).strip()
     email = str(data.get("email", "")).strip().lower()
@@ -70,12 +99,14 @@ def _validate_signup_input(data: dict) -> tuple[str, str, str, Family, str]:
             403,
         )
 
-    if User.query.filter_by(email=email).first() is not None:
+    if _get_family_user_by_email(email) is not None:
         raise ApiError(
             "email_already_exists",
             "An account with this email already exists.",
             409,
         )
+
+    _ensure_no_sibling_password_collision(email=email, password=password)
 
     return name, email, password, family, role_label
 
@@ -244,7 +275,7 @@ def verify_signup_otp():
             403,
         )
 
-    if User.query.filter_by(email=email).first() is not None:
+    if _get_family_user_by_email(email) is not None:
         raise ApiError(
             "email_already_exists",
             "An account with this email already exists.",
@@ -324,8 +355,12 @@ def login():
     if not email or not password:
         raise ApiError("validation_error", "Email and password are required.", 400)
 
-    user = User.query.filter_by(email=email).first()
-    if user is None or not verify_password(password, user.password_hash):
+    candidates = User.query.filter_by(email=email).all()
+    user = next(
+        (u for u in candidates if verify_password(password, u.password_hash)),
+        None,
+    )
+    if user is None:
         raise ApiError("invalid_credentials", "Invalid email or password.", 401)
 
     if user.status in ("rejected", "removed", "suspended"):
@@ -356,7 +391,7 @@ def request_signin_code():
     if not email or not EMAIL_RE.match(email):
         raise ApiError("validation_error", "A valid email address is required.", 400)
 
-    user = User.query.filter_by(email=email).first()
+    user = _get_primary_email_challenge_user(email)
     if user is not None and user.status in ("active", "pending"):
         _invalidate_open_challenges(email=email, purpose="signin_code")
         code = f"{secrets.randbelow(1_000_000):06d}"
@@ -434,7 +469,7 @@ def request_password_reset():
     if not email or not EMAIL_RE.match(email):
         raise ApiError("validation_error", "A valid email address is required.", 400)
 
-    user = User.query.filter_by(email=email).first()
+    user = _get_primary_email_challenge_user(email)
     if user is not None and user.status in ("active", "pending"):
         _invalidate_open_challenges(email=email, purpose="password_reset")
         raw_token = secrets.token_urlsafe(32)
@@ -511,6 +546,11 @@ def confirm_password_reset():
     if user is None or user.status in ("rejected", "removed", "suspended"):
         raise ApiError("account_inactive", "Account cannot reset password.", 403)
 
+    _ensure_no_sibling_password_collision(
+        email=user.email,
+        password=new_password,
+        exclude_user_id=user.id,
+    )
     user.password_hash = hash_password(new_password)
     user.email_verified = True
     challenge.used_at = now
@@ -635,6 +675,11 @@ def update_me():
                 "New password must be at least 8 characters long.",
                 400,
             )
+        _ensure_no_sibling_password_collision(
+            email=user.email,
+            password=new_pw,
+            exclude_user_id=user.id,
+        )
         user.password_hash = hash_password(new_pw)
 
     db.session.commit()

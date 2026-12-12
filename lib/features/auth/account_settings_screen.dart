@@ -76,11 +76,13 @@ class _AccountSettingsScreenState extends ConsumerState<AccountSettingsScreen> {
     setState(() => _savingProfile = false);
 
     if (ok) {
-      ref.invalidate(membersOverviewProvider);
-      ref.invalidate(familyMembersFilterProvider);
-      ref.invalidate(expensesProvider);
-      ref.invalidate(dashboardProvider);
-      ref.invalidate(activityProvider);
+      if (!user.isSuperAdmin) {
+        ref.invalidate(membersOverviewProvider);
+        ref.invalidate(familyMembersFilterProvider);
+        ref.invalidate(expensesProvider);
+        ref.invalidate(dashboardProvider);
+        ref.invalidate(activityProvider);
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Profile updated.')),
       );

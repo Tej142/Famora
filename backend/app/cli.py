@@ -6,7 +6,7 @@ from flask import Flask
 from .dev_seed import seed_development_data
 from .extensions import db
 from .models import User, utc_now
-from .security import hash_password
+from .security import hash_password, verify_password
 
 
 def register_cli(app: Flask) -> None:
@@ -25,14 +25,20 @@ def register_cli(app: Flask) -> None:
                 "SUPER_ADMIN_PASSWORD must be at least 8 characters long."
             )
 
-        existing = User.query.filter_by(email=email).first()
+        existing = User.query.filter_by(email=email, access_level="super_admin").first()
         if existing is not None:
-            if existing.access_level != "super_admin":
-                raise click.ClickException(
-                    f"User {email} already exists with access_level={existing.access_level}."
-                )
             click.echo(f"Super Admin already exists: {email}")
             return
+
+        sibling_family = User.query.filter(
+            User.email == email, User.access_level != "super_admin"
+        ).first()
+        if sibling_family is not None and verify_password(
+            password, sibling_family.password_hash
+        ):
+            raise click.ClickException(
+                "SUPER_ADMIN_PASSWORD must differ from the existing family password for this email."
+            )
 
         admin = User(
             family_id=None,

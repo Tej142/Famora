@@ -58,13 +58,29 @@ class Family(db.Model):
 
 class User(db.Model):
     __tablename__ = "users"
+    __table_args__ = (
+        db.Index(
+            "uq_users_non_admin_email",
+            "email",
+            unique=True,
+            postgresql_where=db.text("access_level != 'super_admin'"),
+            sqlite_where=db.text("access_level != 'super_admin'"),
+        ),
+        db.Index(
+            "uq_users_super_admin_email",
+            "email",
+            unique=True,
+            postgresql_where=db.text("access_level = 'super_admin'"),
+            sqlite_where=db.text("access_level = 'super_admin'"),
+        ),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     family_id = db.Column(
         db.Integer, db.ForeignKey("families.id"), nullable=True, index=True
     )
     name = db.Column(db.String(100), nullable=False)
-    email = db.Column(db.String(255), unique=True, nullable=False, index=True)
+    email = db.Column(db.String(255), nullable=False, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
     role_label = db.Column(db.String(32), nullable=False)
     access_level = db.Column(db.String(20), nullable=False, default="member")

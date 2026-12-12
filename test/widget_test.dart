@@ -909,6 +909,95 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Verma Family'), findsOneWidget);
   });
+
+  testWidgets(
+      'Sign in routes same email to Super Admin or Family Home by password',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final storage = _InMemoryTokenStorage();
+    final authRepo = _DualPersonaAuthRepository();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: const ValueKey('dual_login_test'),
+        overrides: [
+          tokenStorageProvider.overrideWithValue(storage),
+          authRepositoryProvider.overrideWithValue(authRepo),
+          adminRepositoryProvider.overrideWithValue(_FakeAdminRepository()),
+          dashboardRepositoryProvider.overrideWithValue(
+            _FakeDashboardRepository(),
+          ),
+        ],
+        child: const FamilyLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Sign in with Super Admin password -> lands on Super Admin Console
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'charanpc1420091@gmail.com');
+    await tester.enterText(fields.at(1), 'AdminSecret123!');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Super Admin Console'), findsOneWidget);
+
+    // Sign out back to Sign in
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+
+    // 2. Sign in with Family password -> lands on normal Family Home
+    final fields2 = find.byType(TextFormField);
+    await tester.enterText(fields2.at(0), 'charanpc1420091@gmail.com');
+    await tester.enterText(fields2.at(1), 'FamilySecret123!');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Monthly overview for your family'), findsOneWidget);
+  });
+}
+
+class _DualPersonaAuthRepository extends AuthRepository {
+  AppUser? _activeUser;
+
+  _DualPersonaAuthRepository()
+      : super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
+
+  @override
+  Future<AuthResult> login({
+    required String email,
+    required String password,
+  }) async {
+    if (password == 'AdminSecret123!') {
+      _activeUser = _makeUser(accessLevel: 'super_admin', status: 'active');
+      return AuthResult(
+        user: _activeUser!,
+        tokens: const AuthTokens(accessToken: 'admin-a', refreshToken: 'admin-r'),
+      );
+    }
+    _activeUser = _makeUser(
+      accessLevel: 'family_head',
+      status: 'active',
+      canClear: true,
+    );
+    return AuthResult(
+      user: _activeUser!,
+      tokens: const AuthTokens(accessToken: 'fam-a', refreshToken: 'fam-r'),
+    );
+  }
+
+  @override
+  Future<AppUser> fetchMe() async {
+    if (_activeUser == null) throw StateError('No user');
+    return _activeUser!;
+  }
+
+  @override
+  Future<void> logout(String? refreshToken) async {
+    _activeUser = null;
+  }
 }
 
 class _MutableDashboardRepository extends DashboardRepository {
