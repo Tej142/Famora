@@ -61,6 +61,50 @@ class StatusChip extends StatelessWidget {
         foregroundColor: AppColors.chipClearedText,
       );
 
+  factory StatusChip.monthly({Key? key, String label = 'Monthly'}) =>
+      StatusChip(
+        key: key,
+        label: label,
+        backgroundColor: AppColors.chipClearedBg,
+        foregroundColor: AppColors.chipClearedText,
+      );
+
+  factory StatusChip.oneTime({Key? key, String label = 'One-time'}) =>
+      StatusChip(
+        key: key,
+        label: label,
+        backgroundColor: AppColors.chipEditedBg,
+        foregroundColor: AppColors.chipEditedText,
+      );
+
+  factory StatusChip.voided({Key? key, String label = 'Voided'}) => StatusChip(
+        key: key,
+        label: label,
+        backgroundColor: AppColors.danger.withValues(alpha: 0.10),
+        foregroundColor: AppColors.danger,
+      );
+
+  factory StatusChip.earningAdded({Key? key}) => StatusChip(
+        key: key,
+        label: 'Earning added',
+        backgroundColor: AppColors.chipClearedBg,
+        foregroundColor: AppColors.chipClearedText,
+      );
+
+  factory StatusChip.earningEdited({Key? key}) => StatusChip(
+        key: key,
+        label: 'Earning edited',
+        backgroundColor: AppColors.chipEditedBg,
+        foregroundColor: AppColors.chipEditedText,
+      );
+
+  factory StatusChip.earningVoided({Key? key}) => StatusChip(
+        key: key,
+        label: 'Earning voided',
+        backgroundColor: AppColors.danger.withValues(alpha: 0.10),
+        foregroundColor: AppColors.danger,
+      );
+
   @override
   Widget build(BuildContext context) {
     return Container(

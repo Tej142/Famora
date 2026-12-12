@@ -261,6 +261,7 @@ class _ActivityFiltersBar extends StatelessWidget {
         DropdownMenuItem<String?>(value: 'uploaded', child: Text('Uploaded')),
         DropdownMenuItem<String?>(value: 'cleared', child: Text('Cleared')),
         DropdownMenuItem<String?>(value: 'edited', child: Text('Edited')),
+        DropdownMenuItem<String?>(value: 'earnings', child: Text('Earnings')),
         DropdownMenuItem<String?>(value: 'member', child: Text('Member')),
       ],
       onChanged: onActionChanged,
@@ -482,6 +483,43 @@ class _ActivityRow extends StatelessWidget {
         return newAllowed
             ? 'Clearing permission enabled by admin'
             : 'Clearing permission removed by admin';
+      case 'earning_added':
+        final amt = d['amount'] is num ? plusRupees((d['amount'] as num).toInt()) : '';
+        final note = (d['note'] as String?) ?? '';
+        final who = (d['earned_by_role'] as String?) ?? '';
+        return [
+          if (amt.isNotEmpty) amt,
+          if (note.isNotEmpty) note else if (who.isNotEmpty) 'Earned by $who',
+        ].join(' · ');
+      case 'earning_edited':
+        final changes = d['changes'];
+        if (changes is Map<String, dynamic> && changes.isNotEmpty) {
+          final parts = <String>[];
+          changes.forEach((field, rawPair) {
+            if (rawPair is Map<String, dynamic>) {
+              final oldVal = rawPair['old'];
+              final newVal = rawPair['new'];
+              final oldFmt = field == 'amount' && oldVal is num
+                  ? rupees(oldVal.toInt())
+                  : '$oldVal';
+              final newFmt = field == 'amount' && newVal is num
+                  ? rupees(newVal.toInt())
+                  : '$newVal';
+              final label =
+                  '${field[0].toUpperCase()}${field.substring(1).replaceAll('_', ' ')}';
+              parts.add('$label changed from $oldFmt to $newFmt');
+            }
+          });
+          if (parts.isNotEmpty) return parts.join(' · ');
+        }
+        return 'Earning updated';
+      case 'earning_voided':
+        final amt = d['amount'] is num ? rupees((d['amount'] as num).toInt()) : '';
+        final reason = (d['reason'] as String?) ?? '';
+        return [
+          if (amt.isNotEmpty) amt,
+          if (reason.isNotEmpty) 'Reason: $reason',
+        ].join(' · ');
       default:
         final role = (d['role_label'] as String?) ?? '';
         return role.isNotEmpty ? 'Requested role: $role' : '';
@@ -506,6 +544,9 @@ class _ActivityRow extends StatelessWidget {
           foregroundColor: AppColors.chipPartialText,
         ),
       'expense_edited' => StatusChip.edited(),
+      'earning_added' => StatusChip.earningAdded(),
+      'earning_edited' => StatusChip.earningEdited(),
+      'earning_voided' => StatusChip.earningVoided(),
       _ => const StatusChip(
           label: 'Member',
           backgroundColor: AppColors.chipPendingBg,

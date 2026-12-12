@@ -69,7 +69,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           Text('Home', style: t.headlineSmall),
                           const SizedBox(height: 4),
                           Text(
-                            'Monthly overview for your family',
+                            'Money in, money out, and what is left each month',
                             style: t.bodySmall,
                           ),
                         ],

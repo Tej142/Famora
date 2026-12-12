@@ -25,6 +25,7 @@ class ActivityEntry {
   final String summary;
   final Map<String, dynamic> details;
   final int? expenseId;
+  final int? earningId;
   final ActivityActor? actor;
   final ActivityActor? targetUser;
   final DateTime createdAt;
@@ -36,6 +37,7 @@ class ActivityEntry {
     required this.summary,
     required this.details,
     this.expenseId,
+    this.earningId,
     this.actor,
     this.targetUser,
     required this.createdAt,
@@ -49,6 +51,7 @@ class ActivityEntry {
       summary: (json['summary'] as String?) ?? '',
       details: (json['details'] as Map<String, dynamic>?) ?? const {},
       expenseId: (json['expense_id'] as num?)?.toInt(),
+      earningId: (json['earning_id'] as num?)?.toInt(),
       actor: json['actor'] != null
           ? ActivityActor.fromJson(json['actor'] as Map<String, dynamic>)
           : null,

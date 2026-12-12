@@ -12,8 +12,13 @@ final _monthYear = DateFormat('MMMM yyyy');
 final _time = DateFormat('h:mm a');
 final _shortDateTime = DateFormat('d MMM, h:mm a');
 
-/// Formats whole-rupee integer amounts using Indian grouping (e.g. ₹18,000).
-String rupees(int amount) => _rupees.format(amount);
+/// Formats whole-rupee integer amounts using Indian grouping (e.g. ₹18,000, -₹2,000).
+String rupees(int amount) =>
+    amount < 0 ? '-${_rupees.format(-amount)}' : _rupees.format(amount);
+
+/// Formats positive earnings with a leading `+` (e.g. +₹45,000).
+String plusRupees(int amount) =>
+    amount < 0 ? rupees(amount) : '+${_rupees.format(amount)}';
 
 /// Formats a UTC or local DateTime in local time as `10 Dec`.
 String formatShortDate(DateTime date) => _shortDate.format(date.toLocal());

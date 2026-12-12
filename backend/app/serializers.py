@@ -1,4 +1,4 @@
-from .models import ActivityLog, Clearing, Expense, Family, User, compute_expense_status
+from .models import ActivityLog, Clearing, Earning, Expense, Family, User, compute_expense_status
 from .utils import to_utc_iso
 
 
@@ -88,6 +88,28 @@ def serialize_expense(
     return data
 
 
+def serialize_earning(earning: Earning) -> dict:
+    return {
+        "id": earning.id,
+        "family_id": earning.family_id,
+        "earned_by_user_id": earning.earned_by_user_id,
+        "earned_by_name": earning.earned_by.name if earning.earned_by else "",
+        "earned_by_role": earning.earned_by.role_label if earning.earned_by else "",
+        "added_by_user_id": earning.added_by_user_id,
+        "added_by_name": earning.added_by.name if earning.added_by else "",
+        "added_by_role": earning.added_by.role_label if earning.added_by else "",
+        "source": earning.source,
+        "note": earning.note,
+        "amount": earning.amount,
+        "received_on": earning.received_on.isoformat(),
+        "type": earning.type,
+        "status": earning.status,
+        "void_reason": earning.void_reason,
+        "created_at": to_utc_iso(earning.created_at),
+        "updated_at": to_utc_iso(earning.updated_at),
+    }
+
+
 def serialize_activity(entry: ActivityLog) -> dict:
     return {
         "id": entry.id,
@@ -96,6 +118,7 @@ def serialize_activity(entry: ActivityLog) -> dict:
         "summary": entry.summary,
         "details": entry.details or {},
         "expense_id": entry.expense_id,
+        "earning_id": entry.earning_id,
         "actor": {
             "id": entry.actor.id,
             "name": entry.actor.name,

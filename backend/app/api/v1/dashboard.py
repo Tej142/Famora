@@ -5,7 +5,15 @@ from flask import Blueprint, g, request
 from sqlalchemy.orm import selectinload
 
 from ...errors import ApiError
-from ...models import ActivityLog, Clearing, Expense, User, compute_expense_status, utc_now
+from ...models import (
+    ActivityLog,
+    Clearing,
+    Earning,
+    Expense,
+    User,
+    compute_expense_status,
+    utc_now,
+)
 from ...security import ensure_utc, require_active_family_user
 from ...serializers import serialize_activity
 from ...utils import to_utc_iso
@@ -47,6 +55,25 @@ def get_dashboard():
     for exp in expenses:
         local_dt = ensure_utc(exp.created_at).astimezone(tz)
         by_month[local_dt.strftime("%Y-%m")].append(exp)
+
+    earned_by_month: dict[str, int] = defaultdict(int)
+    active_earnings = (
+        Earning.query.filter(
+            Earning.family_id == family_id,
+            Earning.status == "active",
+        ).all()
+    )
+    for earn in active_earnings:
+        m_key = earn.received_on.strftime("%Y-%m")
+        earned_by_month[m_key] += earn.amount
+        if m_key not in by_month:
+            by_month[m_key] = []
+
+    paid_by_month: dict[str, int] = defaultdict(int)
+    all_clearings = Clearing.query.filter(Clearing.family_id == family_id).all()
+    for clr in all_clearings:
+        m_key = ensure_utc(clr.created_at).astimezone(tz).strftime("%Y-%m")
+        paid_by_month[m_key] += clr.amount
 
     if current_month_key not in by_month:
         by_month[current_month_key] = []
@@ -125,6 +152,9 @@ def get_dashboard():
         # Sort last cleared by cleared_at descending
         cleared_items.sort(key=lambda item: item["cleared_at"] or "", reverse=True)
 
+        month_earned = earned_by_month.get(key, 0)
+        month_paid = paid_by_month.get(key, 0)
+
         months_payload.append(
             {
                 "month": key,
@@ -136,6 +166,9 @@ def get_dashboard():
                 "remaining_amount": remaining_amount,
                 "pending_amount": pending_amount,
                 "percent_cleared": percent_cleared,
+                "earned": month_earned,
+                "paid": month_paid,
+                "left_now": month_earned - month_paid,
                 "waiting_items": waiting_items[:2],
                 "last_cleared_items": cleared_items[:2],
             }

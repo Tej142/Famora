@@ -4,10 +4,21 @@ A family expense management system built with **Flutter** (Web, Android, iOS fro
 
 ## Architecture & Key Rules
 
-- **Strict family isolation**: Every expense, clearing, member, and activity query is scoped server-side to the authenticated user's `family_id`.
-- **Computed status**: Expense status (`pending`, `partial`, `cleared`) is computed dynamically from integer rupees and `clearings` rows—never stored.
-- **Immutable audit log**: Every mutation (expense upload/edit/clearing, join request/approval/rejection, member removal, `can_clear` toggle) writes an append-only `activity_log` row in the same database transaction.
-- **Role separation**: Only the **Super Admin** creates/deactivates `XXXX-XXXX-XXXX` family codes and sets `can_clear`, and the API never exposes family expenses or activity to the Super Admin.
+- **Strict family isolation**: Every expense, clearing, earning, member, and activity query is scoped server-side to the authenticated user's `family_id`.
+- **Computed status & totals**: Expense status (`pending`, `partial`, `cleared`) is computed dynamically from integer rupees and `clearings` rows—never stored. Earnings summary metrics (`earned`, `paid`, `uploaded`, `left_now = earned - paid`, `free_after_bills = earned - uploaded`) are computed from active (`non-voided`) `earnings`, `clearings`, and `expenses`.
+- **No hard delete on earnings**: Earnings can be **voided** with a mandatory reason (`earning_voided`); voided rows stay visible in logs/history and are excluded from all totals.
+- **Immutable audit log**: Every mutation (expense upload/edit/clearing, earning add/edit/void, join request/approval/rejection, member removal, `can_clear` toggle) writes an append-only `activity_log` row in the same database transaction.
+- **Role separation**: Only the **Super Admin** creates/deactivates `XXXX-XXXX-XXXX` family codes and sets `can_clear`, and the API never exposes family expenses, earnings, or activity to the Super Admin.
+
+## Earnings API (`/api/v1/earnings`)
+
+- `GET /api/v1/earnings` — Paginated family earnings with filters (`month=YYYY-MM`, `source`, `member_id`, `status=active|voided`, `q` search on source/note) and `available_months`.
+- `GET /api/v1/earnings/summary` — Monthly metrics (`earned`, `paid`, `uploaded`, `left_now`, `free_after_bills`, `entry_count`) plus a 6-month `series` (`earned` vs `paid`).
+- `POST /api/v1/earnings` — Create an earning (`source` in `Salary`, `Business`, `Freelance`, `Rent`, `Gift`, `Other`; optional `note` <= 100 chars; whole integer `amount` > 0; `received_on` <= local today; `type` `one_time` or `monthly`). Regular members add for themselves; the Family Head may also add on behalf of another active family member.
+- `PATCH /api/v1/earnings/<id>` — Edit an active earning (allowed for the creator or Family Head; logs old/new values).
+- `POST /api/v1/earnings/<id>/void` — Void an earning with a required `reason` (allowed for the creator or Family Head).
+- `GET /api/v1/dashboard` — Each month card also includes `earned`, `paid`, and `left_now`.
+- `GET /api/v1/activity?action=earnings` — Filters activity to `earning_added`, `earning_edited`, and `earning_voided`.
 
 ## Project Structure
 

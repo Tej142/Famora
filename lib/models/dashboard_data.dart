@@ -68,6 +68,9 @@ class DashboardMonth {
   final int remainingAmount;
   final int pendingAmount;
   final int percentCleared;
+  final int earned;
+  final int paid;
+  final int leftNow;
   final List<DashboardWaitingItem> waitingItems;
   final List<DashboardClearedItem> lastClearedItems;
 
@@ -81,6 +84,9 @@ class DashboardMonth {
     required this.remainingAmount,
     required this.pendingAmount,
     required this.percentCleared,
+    this.earned = 0,
+    this.paid = 0,
+    this.leftNow = 0,
     required this.waitingItems,
     required this.lastClearedItems,
   });
@@ -102,6 +108,9 @@ class DashboardMonth {
       remainingAmount: (json['remaining_amount'] as num?)?.toInt() ?? 0,
       pendingAmount: (json['pending_amount'] as num?)?.toInt() ?? 0,
       percentCleared: (json['percent_cleared'] as num?)?.toInt() ?? 0,
+      earned: (json['earned'] as num?)?.toInt() ?? 0,
+      paid: (json['paid'] as num?)?.toInt() ?? 0,
+      leftNow: (json['left_now'] as num?)?.toInt() ?? 0,
       waitingItems: waiting,
       lastClearedItems: cleared,
     );

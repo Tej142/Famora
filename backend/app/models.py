@@ -23,6 +23,9 @@ FAMILY_ROLES = (
 
 ACCESS_LEVELS = ("super_admin", "family_head", "member")
 USER_STATUSES = ("pending", "active", "rejected", "removed", "suspended")
+EARNING_SOURCES = ("Salary", "Business", "Freelance", "Rent", "Gift", "Other")
+EARNING_TYPES = ("one_time", "monthly")
+EARNING_STATUSES = ("active", "voided")
 
 
 def utc_now() -> datetime:
@@ -244,6 +247,41 @@ class Clearing(db.Model):
     cleared_by = db.relationship("User", foreign_keys=[cleared_by_id])
 
 
+class Earning(db.Model):
+    __tablename__ = "earnings"
+    __table_args__ = (
+        db.CheckConstraint("amount > 0", name="ck_earnings_amount_positive"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    family_id = db.Column(
+        db.Integer, db.ForeignKey("families.id"), nullable=False, index=True
+    )
+    earned_by_user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id"), nullable=False, index=True
+    )
+    added_by_user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id"), nullable=False, index=True
+    )
+    source = db.Column(db.String(32), nullable=False)
+    note = db.Column(db.String(100), nullable=False, default="")
+    amount = db.Column(db.Integer, nullable=False)
+    received_on = db.Column(db.Date, nullable=False, index=True)
+    type = db.Column(db.String(20), nullable=False, default="one_time")
+    status = db.Column(db.String(20), nullable=False, default="active", index=True)
+    void_reason = db.Column(db.String(200), nullable=True)
+    created_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=utc_now, index=True
+    )
+    updated_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    family = db.relationship("Family", foreign_keys=[family_id])
+    earned_by = db.relationship("User", foreign_keys=[earned_by_user_id])
+    added_by = db.relationship("User", foreign_keys=[added_by_user_id])
+
+
 class ActivityLog(db.Model):
     __tablename__ = "activity_log"
 
@@ -256,6 +294,12 @@ class ActivityLog(db.Model):
     expense_id = db.Column(
         db.Integer,
         db.ForeignKey("expenses.id", name="fk_activity_log_expense_id"),
+        nullable=True,
+        index=True,
+    )
+    earning_id = db.Column(
+        db.Integer,
+        db.ForeignKey("earnings.id", name="fk_activity_log_earning_id"),
         nullable=True,
         index=True,
     )

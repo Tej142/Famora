@@ -5,6 +5,7 @@ import '../../core/app_colors.dart';
 import '../../core/constants.dart';
 import '../../core/format.dart';
 import '../../models/dashboard_data.dart';
+import '../../widgets/animated_amount.dart';
 
 /// Monthly overview card matching `screens/Home.png`:
 /// - Current month card uses green border + tinted surface + soft shadow + "Current" pill
@@ -191,7 +192,16 @@ class MonthCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
+
+          // Earned / Paid / Left now strip
+          _EarningsStrip(
+            earned: month.earned,
+            paid: month.paid,
+            leftNow: month.leftNow,
+            isCurrent: isCurrent,
+          ),
+          const SizedBox(height: 18),
 
           // Bottom list: WAITING TO BE CLEARED or LAST CLEARED
           if (month.waitingItems.isNotEmpty) ...[
@@ -373,6 +383,86 @@ class _LegendRow extends StatelessWidget {
             color: AppColors.ink,
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _EarningsStrip extends StatelessWidget {
+  final int earned;
+  final int paid;
+  final int leftNow;
+  final bool isCurrent;
+
+  const _EarningsStrip({
+    required this.earned,
+    required this.paid,
+    required this.leftNow,
+    required this.isCurrent,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pillBg = isCurrent ? AppColors.surface : AppColors.background;
+    final items = [
+      (
+        label: 'Earned',
+        value: earned,
+        color: AppColors.chipClearedText,
+      ),
+      (
+        label: 'Paid',
+        value: paid,
+        color: AppColors.ink,
+      ),
+      (
+        label: 'Left now',
+        value: leftNow,
+        color: leftNow < 0 ? AppColors.danger : AppColors.ink,
+      ),
+    ];
+
+    return Row(
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: pillBg,
+                borderRadius: BorderRadius.circular(AppConstants.controlRadius),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    items[i].label,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.muted,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  AnimatedAmount(
+                    value: items[i].value,
+                    formatter: rupees,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: items[i].color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

@@ -1,7 +1,7 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from .extensions import db
-from .models import ActivityLog, Clearing, Expense, Family, User
+from .models import ActivityLog, Clearing, Earning, Expense, Family, User
 from .security import hash_password
 
 
@@ -468,6 +468,186 @@ def seed_development_data() -> dict[str, str]:
         4200,
         "Education",
         _utc(2026, 12, 9, 10, 0),
+    )
+
+    def add_earning(
+        family: Family,
+        earned_by: User,
+        added_by: User,
+        source: str,
+        note: str,
+        amount: int,
+        received_on: date,
+        earning_type: str,
+        created_at: datetime,
+        *,
+        void_reason: str | None = None,
+        void_at: datetime | None = None,
+    ) -> Earning:
+        earn = Earning(
+            family_id=family.id,
+            earned_by_user_id=earned_by.id,
+            added_by_user_id=added_by.id,
+            source=source,
+            note=note,
+            amount=amount,
+            received_on=received_on,
+            type=earning_type,
+            status="voided" if void_reason else "active",
+            void_reason=void_reason,
+            created_at=created_at,
+            updated_at=void_at or created_at,
+        )
+        db.session.add(earn)
+        db.session.flush()
+
+        db.session.add(
+            ActivityLog(
+                family_id=family.id,
+                actor_id=added_by.id,
+                target_user_id=earned_by.id,
+                earning_id=earn.id,
+                action="earning_added",
+                summary=(
+                    f"{added_by.role_label} added {source} earning"
+                    if added_by.id == earned_by.id
+                    else f"{added_by.role_label} added {source} earning for {earned_by.role_label}"
+                ),
+                details={
+                    "source": source,
+                    "note": note,
+                    "amount": amount,
+                    "received_on": received_on.isoformat(),
+                    "type": earning_type,
+                    "earned_by_role": earned_by.role_label,
+                    "added_by_role": added_by.role_label,
+                },
+                created_at=created_at,
+            )
+        )
+
+        if void_reason:
+            db.session.add(
+                ActivityLog(
+                    family_id=family.id,
+                    actor_id=added_by.id,
+                    target_user_id=earned_by.id,
+                    earning_id=earn.id,
+                    action="earning_voided",
+                    summary=f"{added_by.role_label} voided {source} earning",
+                    details={
+                        "source": source,
+                        "amount": amount,
+                        "reason": void_reason,
+                        "earned_by_role": earned_by.role_label,
+                    },
+                    created_at=void_at or created_at,
+                )
+            )
+        return earn
+
+    # Sharma Family earnings (Dec 2026 matches Earnings.png mockup: ₹78,500)
+    add_earning(
+        sharma,
+        karthik,
+        karthik,
+        "Freelance",
+        "Logo design project payment",
+        2500,
+        date(2026, 12, 8),
+        "one_time",
+        _utc(2026, 12, 8, 11, 0),
+    )
+    add_earning(
+        sharma,
+        divya,
+        divya,
+        "Gift",
+        "Birthday gift from grandparents",
+        2000,
+        date(2026, 12, 6),
+        "one_time",
+        _utc(2026, 12, 6, 14, 0),
+    )
+    add_earning(
+        sharma,
+        ramesh,
+        ramesh,
+        "Rent",
+        "House rent from tenant",
+        5000,
+        date(2026, 12, 3),
+        "monthly",
+        _utc(2026, 12, 3, 9, 30),
+    )
+    add_earning(
+        sharma,
+        lakshmi,
+        lakshmi,
+        "Salary",
+        "School salary, December",
+        24000,
+        date(2026, 12, 1),
+        "monthly",
+        _utc(2026, 12, 1, 10, 15),
+    )
+    add_earning(
+        sharma,
+        ramesh,
+        ramesh,
+        "Salary",
+        "December salary",
+        45000,
+        date(2026, 12, 1),
+        "monthly",
+        _utc(2026, 12, 1, 9, 0),
+    )
+    # One voided sample earning (excluded from totals, visible in log)
+    add_earning(
+        sharma,
+        ramesh,
+        ramesh,
+        "Other",
+        "Duplicate cashback entry",
+        1500,
+        date(2026, 12, 2),
+        "one_time",
+        _utc(2026, 12, 2, 12, 0),
+        void_reason="Entered twice by mistake",
+        void_at=_utc(2026, 12, 2, 12, 10),
+    )
+
+    # November 2026 (₹73,500)
+    add_earning(sharma, ramesh, ramesh, "Salary", "November salary", 45000, date(2026, 11, 1), "monthly", _utc(2026, 11, 1, 9, 0))
+    add_earning(sharma, lakshmi, lakshmi, "Salary", "School salary, November", 23500, date(2026, 11, 1), "monthly", _utc(2026, 11, 1, 10, 0))
+    add_earning(sharma, ramesh, ramesh, "Rent", "House rent from tenant", 5000, date(2026, 11, 3), "monthly", _utc(2026, 11, 3, 9, 30))
+
+    # October 2026 (₹76,000)
+    add_earning(sharma, ramesh, ramesh, "Salary", "October salary", 45000, date(2026, 10, 1), "monthly", _utc(2026, 10, 1, 9, 0))
+    add_earning(sharma, lakshmi, lakshmi, "Salary", "School salary, October", 23500, date(2026, 10, 1), "monthly", _utc(2026, 10, 1, 10, 0))
+    add_earning(sharma, ramesh, ramesh, "Rent", "House rent from tenant", 5000, date(2026, 10, 3), "monthly", _utc(2026, 10, 3, 9, 30))
+    add_earning(sharma, karthik, karthik, "Freelance", "Festival poster design", 2500, date(2026, 10, 18), "one_time", _utc(2026, 10, 18, 16, 0))
+
+    # July - September 2026 (for 6-month chart)
+    add_earning(sharma, ramesh, ramesh, "Salary", "September salary", 45000, date(2026, 9, 1), "monthly", _utc(2026, 9, 1, 9, 0))
+    add_earning(sharma, lakshmi, lakshmi, "Salary", "School salary, September", 24000, date(2026, 9, 1), "monthly", _utc(2026, 9, 1, 10, 0))
+    add_earning(sharma, ramesh, ramesh, "Salary", "August salary", 45000, date(2026, 8, 1), "monthly", _utc(2026, 8, 1, 9, 0))
+    add_earning(sharma, lakshmi, lakshmi, "Salary", "School salary, August", 24000, date(2026, 8, 1), "monthly", _utc(2026, 8, 1, 10, 0))
+    add_earning(sharma, ramesh, ramesh, "Rent", "House rent from tenant", 5000, date(2026, 8, 3), "monthly", _utc(2026, 8, 3, 9, 30))
+    add_earning(sharma, ramesh, ramesh, "Salary", "July salary", 45000, date(2026, 7, 1), "monthly", _utc(2026, 7, 1, 9, 0))
+    add_earning(sharma, lakshmi, lakshmi, "Salary", "School salary, July", 24000, date(2026, 7, 1), "monthly", _utc(2026, 7, 1, 10, 0))
+
+    # Patel Family sample earnings
+    add_earning(
+        patel,
+        amit,
+        amit,
+        "Business",
+        "Monthly store profit",
+        62000,
+        date(2026, 12, 4),
+        "monthly",
+        _utc(2026, 12, 4, 11, 0),
     )
 
     db.session.commit()

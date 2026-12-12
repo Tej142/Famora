@@ -11,6 +11,7 @@ import '../features/auth/reset_password_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/auth/sign_up_screen.dart';
 import '../features/auth/waiting_approval_screen.dart';
+import '../features/earnings/earnings_screen.dart';
 import '../features/expenses/expenses_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/members/members_screen.dart';
@@ -28,6 +29,7 @@ class AppRoutes {
   static const waiting = '/waiting';
   static const home = '/';
   static const expenses = '/expenses';
+  static const earnings = '/earnings';
   static const activity = '/activity';
   static const members = '/members';
   static const settings = '/settings';
@@ -175,6 +177,14 @@ final goRouterProvider = Provider<GoRouter>((ref) {
               ExpensesScreen(
                 initialMonth: state.uri.queryParameters['month'],
               ),
+              context: context,
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.earnings,
+            pageBuilder: (context, state) => AppTransitions.page(
+              state,
+              const EarningsScreen(),
               context: context,
             ),
           ),

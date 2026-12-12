@@ -7,6 +7,8 @@ import '../core/constants.dart';
 import '../core/router.dart';
 import '../features/activity/activity_controller.dart';
 import '../features/auth/auth_controller.dart';
+import '../features/earnings/earning_form_dialog.dart';
+import '../features/earnings/earnings_controller.dart';
 import '../features/expenses/expense_form_dialog.dart';
 import '../features/expenses/expenses_controller.dart';
 import '../features/home/home_controller.dart';
@@ -40,6 +42,12 @@ const _navItems = [
     route: AppRoutes.expenses,
     icon: Icons.receipt_long_outlined,
     selectedIcon: Icons.receipt_long,
+  ),
+  _NavItem(
+    label: 'Earnings',
+    route: AppRoutes.earnings,
+    icon: Icons.account_balance_wallet_outlined,
+    selectedIcon: Icons.account_balance_wallet,
   ),
   _NavItem(
     label: 'Activity',
@@ -88,6 +96,10 @@ class AppShell extends ConsumerWidget {
         ref.read(expensesProvider.notifier).refresh();
         ref.invalidate(familyMembersFilterProvider);
         break;
+      case AppRoutes.earnings:
+        ref.read(earningsProvider.notifier).refresh();
+        ref.invalidate(familyMembersFilterProvider);
+        break;
       case AppRoutes.activity:
         ref.read(activityProvider.notifier).refresh();
         ref.invalidate(familyMembersFilterProvider);
@@ -118,16 +130,20 @@ class AppShell extends ConsumerWidget {
           );
         }
 
+        final isEarningsTab = currentLocation == AppRoutes.earnings;
         return _NarrowShell(
           selectedIndex: _selectedIndex(),
           user: user,
+          isEarningsTab: isEarningsTab,
           onSelectIndex: (index) =>
               _navigateOrRefresh(context, ref, _navItems[index].route),
           onOpenSettings: () =>
               _navigateOrRefresh(context, ref, AppRoutes.settings),
           onSignOut: () => ref.read(authProvider.notifier).signOut(),
           onUploadExpensePressed: onUploadExpensePressed ??
-              () => showExpenseFormDialog(context, ref),
+              () => isEarningsTab
+                  ? showEarningFormDialog(context, ref)
+                  : showExpenseFormDialog(context, ref),
           child: child,
         );
       },
@@ -263,6 +279,7 @@ class _TopNavLink extends StatelessWidget {
 class _NarrowShell extends StatelessWidget {
   final int selectedIndex;
   final AppUser? user;
+  final bool isEarningsTab;
   final ValueChanged<int> onSelectIndex;
   final VoidCallback onOpenSettings;
   final VoidCallback onSignOut;
@@ -272,6 +289,7 @@ class _NarrowShell extends StatelessWidget {
   const _NarrowShell({
     required this.selectedIndex,
     required this.user,
+    required this.isEarningsTab,
     required this.onSelectIndex,
     required this.onOpenSettings,
     required this.onSignOut,
@@ -307,7 +325,7 @@ class _NarrowShell extends StatelessWidget {
         elevation: 1,
         onPressed: onUploadExpensePressed,
         icon: const Icon(Icons.add),
-        label: const Text('Upload expense'),
+        label: Text(isEarningsTab ? 'Add earning' : 'Upload expense'),
       ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
@@ -316,6 +334,7 @@ class _NarrowShell extends StatelessWidget {
         child: NavigationBar(
           backgroundColor: AppColors.surface,
           indicatorColor: AppColors.chipClearedBg,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           selectedIndex: selectedIndex,
           onDestinationSelected: onSelectIndex,
           destinations: [

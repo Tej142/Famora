@@ -7,9 +7,13 @@ import '../models/activity_entry.dart';
 /// Returns the semantic dot color for a given activity action.
 Color activityDotColor(String action) {
   return switch (action) {
-    'expense_cleared_full' || 'expense_cleared_partial' => AppColors.green,
+    'expense_cleared_full' ||
+    'expense_cleared_partial' ||
+    'earning_added' =>
+      AppColors.green,
     'expense_uploaded' => AppColors.donutRemaining,
-    'expense_edited' => AppColors.chipEditedText,
+    'expense_edited' || 'earning_edited' => AppColors.chipEditedText,
+    'earning_voided' => AppColors.danger,
     _ => AppColors.donutPending,
   };
 }
@@ -52,7 +56,9 @@ class ActivityInlineText extends StatelessWidget {
     if (includeTrailingAmount &&
         (entry.action == 'expense_uploaded' ||
             entry.action == 'expense_cleared_full' ||
-            entry.action == 'expense_cleared_partial') &&
+            entry.action == 'expense_cleared_partial' ||
+            entry.action == 'earning_added' ||
+            entry.action == 'earning_voided') &&
         amount is num &&
         !summary.contains('₹')) {
       trailingAmount = ' ${rupees(amount.toInt())}';

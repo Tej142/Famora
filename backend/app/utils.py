@@ -52,6 +52,7 @@ def record_activity(
     actor_id: int | None = None,
     target_user_id: int | None = None,
     expense_id: int | None = None,
+    earning_id: int | None = None,
     details: dict | None = None,
 ) -> ActivityLog:
     """Stage an immutable activity log row inside the active database transaction."""
@@ -60,6 +61,7 @@ def record_activity(
         actor_id=actor_id,
         target_user_id=target_user_id,
         expense_id=expense_id,
+        earning_id=earning_id,
         action=action,
         summary=summary,
         details=details,

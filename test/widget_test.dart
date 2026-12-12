@@ -9,11 +9,14 @@ import 'package:family_ledger/data/repositories/activity_repository.dart';
 import 'package:family_ledger/data/repositories/admin_repository.dart';
 import 'package:family_ledger/data/repositories/auth_repository.dart';
 import 'package:family_ledger/data/repositories/dashboard_repository.dart';
+import 'package:family_ledger/data/repositories/earnings_repository.dart';
 import 'package:family_ledger/data/repositories/expenses_repository.dart';
 import 'package:family_ledger/data/repositories/members_repository.dart';
 import 'package:family_ledger/features/activity/activity_controller.dart';
 import 'package:family_ledger/features/admin/admin_controller.dart';
 import 'package:family_ledger/features/auth/auth_controller.dart';
+import 'package:family_ledger/features/earnings/earnings_controller.dart';
+import 'package:family_ledger/features/earnings/earnings_screen.dart';
 import 'package:family_ledger/features/expenses/expenses_controller.dart';
 import 'package:family_ledger/features/expenses/expenses_screen.dart';
 import 'package:family_ledger/features/home/home_controller.dart';
@@ -23,6 +26,7 @@ import 'package:family_ledger/models/activity_entry.dart';
 import 'package:family_ledger/models/admin_family.dart';
 import 'package:family_ledger/models/app_user.dart';
 import 'package:family_ledger/models/dashboard_data.dart';
+import 'package:family_ledger/models/earning.dart';
 import 'package:family_ledger/models/expense.dart';
 import 'package:family_ledger/models/family_member.dart';
 import 'package:family_ledger/widgets/app_shell.dart';
@@ -404,6 +408,7 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.text('Home'), findsWidgets);
     expect(find.text('Expenses'), findsOneWidget);
+    expect(find.text('Earnings'), findsOneWidget);
     expect(find.text('Activity'), findsOneWidget);
     expect(find.text('Members'), findsOneWidget);
     expect(find.text('Ramesh'), findsOneWidget);
@@ -415,6 +420,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Earnings'), findsOneWidget);
     expect(find.text('Upload expense'), findsOneWidget);
   });
 
@@ -732,7 +738,10 @@ void main() {
 
     expect(find.byType(ExpensesScreen), findsOneWidget);
     expect(find.text('Search by title or description'), findsOneWidget);
-    expect(find.text('Monthly overview for your family'), findsNothing);
+    expect(
+      find.text('Money in, money out, and what is left each month'),
+      findsNothing,
+    );
 
     await tester.pumpAndSettle();
   });
@@ -960,7 +969,10 @@ void main() {
     await tester.enterText(fields2.at(1), 'FamilySecret123!');
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
-    expect(find.text('Monthly overview for your family'), findsOneWidget);
+    expect(
+      find.text('Money in, money out, and what is left each month'),
+      findsOneWidget,
+    );
   });
 
   testWidgets(
@@ -989,9 +1001,191 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Monthly overview for your family'), findsOneWidget);
+    expect(
+      find.text('Money in, money out, and what is left each month'),
+      findsOneWidget,
+    );
     expect(find.text('Ramesh'), findsOneWidget);
   });
+
+  testWidgets(
+      'Earnings tab displays summary, table, chart, form validation, and void validation',
+      (tester) async {
+    final storage = _InMemoryTokenStorage();
+    await storage.saveTokens(
+      const AuthTokens(accessToken: 'a', refreshToken: 'r'),
+    );
+
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final earningsRepo = _FakeEarningsRepository();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        key: const ValueKey('earnings_tab_test'),
+        overrides: [
+          tokenStorageProvider.overrideWithValue(storage),
+          authRepositoryProvider.overrideWithValue(
+            _FakeAuthRepository(
+              meUser: _makeUser(accessLevel: 'family_head', status: 'active'),
+            ),
+          ),
+          dashboardRepositoryProvider.overrideWithValue(
+            _FakeDashboardRepository(),
+          ),
+          earningsRepositoryProvider.overrideWithValue(earningsRepo),
+          expensesRepositoryProvider.overrideWithValue(
+            _FakeExpensesRepository(),
+          ),
+        ],
+        child: const FamilyLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Navigate to Earnings tab
+    await tester.tap(find.text('Earnings').first);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EarningsScreen), findsOneWidget);
+    expect(find.text('FREE AFTER BILLS'), findsOneWidget);
+    expect(find.text('Earned vs paid'), findsOneWidget);
+    expect(find.text('+₹45,000'), findsOneWidget);
+    expect(find.text('Monthly'), findsOneWidget);
+    expect(find.text('Showing 1 of 1 entries'), findsOneWidget);
+
+    // Open Add earning form and verify amount validation
+    await tester.tap(find.text('Add earning'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add earning').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Enter a whole rupee amount greater than 0.'),
+      findsOneWidget,
+    );
+
+    // Fill valid earning and submit
+    await tester.enterText(find.byType(TextFormField).first, '5000');
+    await tester.enterText(find.byType(TextFormField).last, 'Rent received');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add earning').last);
+    await tester.pumpAndSettle();
+    expect(earningsRepo.items.length, 2);
+
+    // Tap row -> open Void dialog -> verify reason required validation
+    await tester.tap(find.text('+₹45,000'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Void'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Void earning'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Enter a reason for voiding this earning.'),
+      findsOneWidget,
+    );
+  });
+}
+
+class _FakeEarningsRepository extends EarningsRepository {
+  final List<Earning> items = [
+    Earning(
+      id: 1,
+      familyId: 10,
+      earnedByUserId: 1,
+      earnedByName: 'Ramesh',
+      earnedByRole: 'Father',
+      addedByUserId: 1,
+      addedByName: 'Ramesh',
+      addedByRole: 'Father',
+      source: 'Salary',
+      note: 'December salary',
+      amount: 45000,
+      receivedOn: DateTime(2026, 12, 1),
+      type: EarningType.monthly,
+    ),
+  ];
+
+  _FakeEarningsRepository()
+      : super(ApiClient(tokenStorage: _InMemoryTokenStorage()));
+
+  @override
+  Future<EarningsPage> fetchEarnings({
+    String search = '',
+    String? month,
+    String? source,
+    int? memberId,
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    return EarningsPage(
+      items: items,
+      page: 1,
+      perPage: 20,
+      total: items.length,
+      pages: 1,
+      summary: EarningsListSummary(
+        activeCount: items.where((e) => !e.isVoided).length,
+        earnedAmount: items
+            .where((e) => !e.isVoided)
+            .fold(0, (sum, e) => sum + e.amount),
+      ),
+      availableMonths: [currentMonthKeyNow()],
+    );
+  }
+
+  @override
+  Future<EarningsSummaryData> fetchSummary({String? month}) async {
+    final earned = items
+        .where((e) => !e.isVoided)
+        .fold(0, (sum, e) => sum + e.amount);
+    return EarningsSummaryData(
+      month: month ?? currentMonthKeyNow(),
+      label: 'December 2026',
+      entryCount: items.where((e) => !e.isVoided).length,
+      earned: earned,
+      paid: 18000,
+      uploaded: 25000,
+      leftNow: earned - 18000,
+      freeAfterBills: earned - 25000,
+      series: const [
+        EarningChartPoint(month: '2026-07', label: 'Jul', earned: 69000, paid: 15000),
+        EarningChartPoint(month: '2026-08', label: 'Aug', earned: 74000, paid: 18000),
+        EarningChartPoint(month: '2026-09', label: 'Sep', earned: 69000, paid: 16000),
+        EarningChartPoint(month: '2026-10', label: 'Oct', earned: 76000, paid: 18200),
+        EarningChartPoint(month: '2026-11', label: 'Nov', earned: 73500, paid: 19500),
+        EarningChartPoint(month: '2026-12', label: 'Dec', earned: 78500, paid: 18000),
+      ],
+    );
+  }
+
+  @override
+  Future<Earning> createEarning({
+    required String source,
+    required String note,
+    required int amount,
+    required DateTime receivedOn,
+    required EarningType type,
+    int? earnedByUserId,
+  }) async {
+    final created = Earning(
+      id: items.length + 1,
+      familyId: 10,
+      earnedByUserId: earnedByUserId ?? 1,
+      earnedByName: 'Ramesh',
+      earnedByRole: 'Father',
+      addedByUserId: 1,
+      addedByName: 'Ramesh',
+      addedByRole: 'Father',
+      source: source,
+      note: note,
+      amount: amount,
+      receivedOn: receivedOn,
+      type: type,
+    );
+    items.insert(0, created);
+    return created;
+  }
 }
 
 class _DualPersonaAuthRepository extends AuthRepository {
